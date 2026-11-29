@@ -92,7 +92,7 @@ async function fromSearch(subject, figure, signal) {
 async function fromModel(subject, signal) {
   const image = await generateImage({
     model: MODELS.image,
-    prompt: `A clear, realistic reference photograph of ${subject}. The whole thing, one main subject, plain uncluttered background, no people, no text, no signs, no captions.`,
+    prompt: `A clear, realistic reference photograph of ${subject}, seen from the outside and fully assembled. The whole thing, one main subject, plain uncluttered background, no people, no text, no signs, no captions.`,
     signal,
     timeoutMs: IMAGE_MODEL_MS,
   });

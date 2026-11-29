@@ -195,6 +195,7 @@ const viewBoxOf = (svg) => String(svg ?? '').match(/viewBox="([^"]+)"/)?.[1]?.tr
 const QUESTIONS = {
   interior: { type: 'noul', instructions: 'Seen from outside, does this thing hide internal parts that a learner would want to see through an X-ray or cutaway view (distinct named components, chambers or mechanisms inside a shell or casing), rather than being solid, hollow and empty, or the same material all the way through?' },
   explode: { type: 'noul', instructions: 'Is this a manufactured machine or device assembled from separate rigid parts that a mechanic could take apart and lay out as an exploded-view assembly drawing (a living thing, a building, a landmark, a natural object or a single-piece object is not)?' },
+  opened: { type: 'noul', instructions: 'Does the picture already show the inside of the thing (a cutaway, a cut-open shell, a cross-section or a transparent view with internal parts visible), rather than only its outside?' },
   axis: {
     type: 'choice',
     instructions: 'If its parts were pulled apart in an exploded view, along which direction would they separate in a standard side or front picture of it?',
@@ -207,7 +208,8 @@ const QUESTIONS = {
 
 export function readDecision(answers) {
   const p = (k) => Number(answers?.[k]?.noul) || 0;
-  const interior = p('interior') >= INTERIOR_PASS;
+  // A picture that is already a cutaway gains nothing from an X-ray lens over it.
+  const interior = p('interior') >= INTERIOR_PASS && p('opened') < 0.5;
   const explode = p('explode') >= EXPLODE_PASS;
   const choice = answers?.axis?.choice;
   return { interior, explode, axis: explode ? (choice === 'vertical' ? 'vertical' : 'horizontal') : null };
