@@ -3,6 +3,7 @@
 // lookup never waits past its cap, web pictures only from public https addresses, a speech socket that never
 // connects or goes quiet fails instead of hanging, and the cache folder is pruned oldest first.
 // Run: node scripts/fixes-test.mjs
+import './fixtures/keys.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, mkdir, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';

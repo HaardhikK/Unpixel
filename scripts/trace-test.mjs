@@ -3,6 +3,7 @@
 // ask/answer/layers/youtube/store code with recorded partner replies. Checks the steps written, their fields, that
 // late layer steps are appended once (also after a repeated save), that no detail carries picture data, and that
 // the note saves its beats exactly as they were sent. Run: node scripts/trace-test.mjs
+import './fixtures/keys.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -99,6 +100,7 @@ globalThis.__stub = {
       else if (k === 'form') out[k] = { choice: 'object', confidence: 0.9 };
       else if (k === 'difficulty') out[k] = { choice: 'easy', confidence: 0.9 };
       else if (k === 'screen') out[k] = { noul: 0.1 };
+      else if (k === 'opened') out[k] = { noul: 0.1 };
       else out[k] = { noul: 0.9, confidence: 0.9 };
     }
     return out;

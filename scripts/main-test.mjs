@@ -3,6 +3,7 @@
 // interrupts without clearing, the typing box never leaves the overlay clickable, the screenshot is taken before
 // "thinking", detection of an open PDF or video never holds the question up, the note is saved at the answer's end
 // and again with its layers; the overlay's notebook button and the backdrop under the face. Run: node scripts/main-test.mjs
+import './fixtures/keys.mjs';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 

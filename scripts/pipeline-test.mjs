@@ -1,6 +1,7 @@
 // Offline check of answer.mjs / ask.mjs with recorded partner replies (no network, no keys used): what a
 // picture request refers to, figures never drawn as photos, step-by-step reveals on a drawing, and the spoken
 // progress lines around a real answer. Run: node scripts/pipeline-test.mjs
+import './fixtures/keys.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
