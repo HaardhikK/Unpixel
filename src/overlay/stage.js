@@ -305,7 +305,8 @@ export function createStage(root, { pen, onMoved = null }) {
       return {
         width,
         maxHeight: Math.round(Math.min(width * 0.52, H * (first ? 0.34 : 0.27))),
-        tallHeight: Math.round(H * (first ? 0.5 : 0.4)),
+        // A tall subject (a rocket) stands about as tall as the card can be.
+        tallHeight: Math.round(H * (first ? 0.64 : 0.44)),
         // A figure the answer explains (a model's architecture) stands as tall as the screen allows
         // under the card's title and above its step buttons (the pills find room beside it), and its
         // card may widen to about 46% of the screen.

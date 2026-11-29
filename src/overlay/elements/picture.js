@@ -201,6 +201,8 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
         labelSide = names.length ? 2 * (longest * 0.5 * Math.max(13, rem() * 0.95) + 40) : 24;
         figure.classList.add('tall');
         if (beside) figure.parentElement?.classList.add('flowing');
+        // Nothing to stand beside it: the card narrows to the drawing.
+        else figure.dispatchEvent(new CustomEvent('picture-width', { bubbles: true, detail: Math.min(width * TALL_MAX_W, aspect * limit + labelSide) }));
       }
       size();
       const w = () => Math.min(width, aspect * limit);

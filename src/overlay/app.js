@@ -10,6 +10,7 @@ import { forgetLayers, offerLayer, watchLayers } from './elements/layers.js';
 import { watchNames } from './elements/names.js';
 import { watchPartCards } from './elements/part-card.js';
 import { createCaptions } from './elements/captions.js';
+import { createLinks } from './elements/links.js';
 import { sound } from './sound.js';
 
 const AUDIO_WAIT_MS = 1500;
@@ -24,6 +25,7 @@ const audio = createAudio();
 const voiceOver = createAudio();
 const status = createStatus(document.getElementById('status'));
 const captions = createCaptions(document.body);
+const links = createLinks(document.getElementById('arrows'));
 pen.setHome(() => stage.homePoint());
 // Everything on screen the pills must keep clear of, the resting face included.
 const taken = () => [...stage.rects, pen.rect];
@@ -102,6 +104,7 @@ function clearAll(immediate = false) {
   if (immediate) forgetLayers();
   partCards.close();
   stopPlayback();
+  links.clear();
   pills.hide();
   stage.clear(immediate).then(recheckHover);
 }
@@ -175,6 +178,7 @@ function startScript(script) {
     },
     onSpeechDone: () => bridge.send('speech-done', {}),
     captions,
+    links,
   });
   for (const [index, at] of early.beats) player.beat(index, at);
   if (early.audioEnded) player.audioEnded();

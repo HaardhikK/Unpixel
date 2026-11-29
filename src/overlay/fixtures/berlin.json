@@ -88,6 +88,19 @@
         }
       },
       {
+        "say": "On the timeline, that is this first date.",
+        "show": {
+          "type": "link",
+          "from": {
+            "asset": "a1",
+            "match": "Brandenburg Gate completed"
+          },
+          "to": {
+            "asset": "p1"
+          }
+        }
+      },
+      {
         "say": "In August 1961, East Germany sealed the border overnight.",
         "show": {
           "type": "reveal",

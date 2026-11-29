@@ -1,4 +1,8 @@
 import { createPicture } from './elements/picture.js';
+import { edgeOf, matchFor } from './elements/links.js';
+
+// An arrow to a picture beside the cards waits until that picture has settled in its place.
+const LINK_AFTER_MS = 900;
 
 const SELF_CPS = 17;
 const SELF_PAUSE = 0.35;
@@ -13,7 +17,7 @@ const beatLength = (beat) => Math.max(1.8, (beat.say || '').length / SELF_CPS) +
 // Plays an answer script: each beat's visual starts when its sentence starts, timed either by `beat`
 // events on the audio clock or by its own clock (about 14 characters a second of `say`). A partial
 // script grows through addBeats() and is closed by scriptEnded(); nothing ends before that.
-export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, captions = null }) {
+export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, captions = null, links = null }) {
   const beats = [];
   // Start times on the speech clock (from `beat` events) and on the player's own clock.
   const spoken = new Map();
@@ -126,6 +130,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
       if (reveal && !stopped) {
         entry.due.splice(0).forEach((match) => { if (!match || typeof match === 'string' || reveal.motion) reveal.reveal(match); });
         if (entry.final) reveal.revealAll();
+        tryLinks();
       } else if (!reveal && !stopped) {
         entry.failed = true;
         entry.due.splice(0).forEach((match) => { if (typeof match === 'string') sayInstead(entry, match); });
@@ -137,6 +142,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
       const src = asset.status === 'ready' && (asset.png || (asset.svg && 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(asset.svg)));
       const shown = src && await photo.view.setImage(src);
       if (!shown && !stopped) stage.dropPhoto(photo.view);
+      else if (shown) setTimeout(() => { photo.shown = true; tryLinks(); autoLink(id); }, LINK_AFTER_MS);
     }
   }
 
@@ -180,15 +186,65 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
         if (photos.has(s.asset)) return;
         const view = stage.addPhoto({ caption: s.caption || '' });
         if (!view) return;
-        photos.set(s.asset, { view, ready: false });
+        photos.set(s.asset, { view, ready: false, caption: s.caption || '' });
         view.appear();
         const asset = assets.get(s.asset);
         if (asset) settleAsset(s.asset, asset);
         else requestAnimationFrame(() => view.showLoader());
         return;
       }
+      case 'link':
+        pendingLinks.push({ s, seed: currentBeat });
+        tryLinks();
+        return;
       default:
     }
+  }
+
+  // Arrows between what is on the stage: `link` beats ({ from: { card?, asset?, match? }, to: { asset } }),
+  // drawn once both ends are there; and a picture beside the cards whose caption names an item on a
+  // card, once that picture has arrived. Ends that never come are ignored.
+  const pendingLinks = [];
+  let currentBeat = 0;
+  function partOf(assetId, match) {
+    const svg = pictures.get(assetId)?.picture.root.querySelector('.pic-svg');
+    if (!svg || !match) return null;
+    const want = String(match).toLowerCase();
+    const parts = [...svg.querySelectorAll('[data-name]')];
+    return parts.find((n) => n.dataset.name.toLowerCase() === want) || parts.find((n) => n.dataset.name.toLowerCase().includes(want) || want.includes(n.dataset.name.toLowerCase())) || null;
+  }
+  const targetOf = (assetId) => {
+    const photo = photos.get(assetId);
+    if (photo) return photo.shown ? photo.view.root : null;
+    return pictures.get(assetId)?.card.root || null;
+  };
+  function fromOf(from, toEl) {
+    if (!from || typeof from !== 'object') return null;
+    const entry = from.asset && pictures.get(from.asset);
+    const part = entry && from.match ? partOf(from.asset, from.match) : null;
+    if (part) return edgeOf(entry.card.root, part, toEl);
+    // A part of a drawing still on its way: wait for it.
+    if (entry && from.match && !entry.picture.root.querySelector('.pic-svg')) return null;
+    if (from.asset) return targetOf(from.asset);
+    return from.card ? stage.card(from.card)?.root || null : null;
+  }
+  function tryLinks() {
+    if (!links || stopped) return;
+    for (const item of [...pendingLinks]) {
+      const toEl = targetOf(item.s.to?.asset);
+      const fromEl = toEl && fromOf(item.s.from, toEl);
+      if (!fromEl) continue;
+      pendingLinks.splice(pendingLinks.indexOf(item), 1);
+      links.link(fromEl, toEl, `beat-${item.seed}`);
+    }
+  }
+  function autoLink(assetId) {
+    const photo = photos.get(assetId);
+    if (!links || stopped || !photo || links.has(photo.view.root)) return;
+    if (pendingLinks.some((l) => l.s.to?.asset === assetId)) return;
+    const card = stage.card(firstCardId());
+    const item = card && matchFor(photo.caption, [card.root]);
+    if (item) links.link(edgeOf(card.root, item, photo.view.root), photo.view.root, `auto-${assetId}`);
   }
 
   // A beat not here yet (beats can arrive out of order) is played when it comes.
@@ -196,6 +252,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
     const beat = beats[i];
     if (!beat) return;
     played.add(i);
+    currentBeat = i;
     const s = beat.show && typeof beat.show === 'object' ? beat.show : null;
     if (s?.card) activeCard = s.card;
     if (complete) for (const [id, last] of lastMention) if (last < i) finishAsset(id);

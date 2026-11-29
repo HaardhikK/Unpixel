@@ -13,6 +13,7 @@ const LOOK_Y = 0.09;
 // Sine ease-in-out: its top speed is pi/2 times the average, so a glide's length sets its time.
 const easeInOut = (t) => (1 - Math.cos(Math.PI * t)) / 2;
 const TOP_SPEED = 0.9;
+const MAX_STEP_PX = 20;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // The companion: a small dark rounded face with two cream eyes. Idle, it rests at the top centre and
@@ -95,9 +96,9 @@ export function createPen(root, { onOpen = null } = {}) {
       glide = null;
     } else if (lastGoal && Math.hypot(at.x - lastGoal.x, at.y - lastGoal.y) > JUMP_PX) {
       const dist = Math.hypot(at.x - pos.x, at.y - pos.y);
-      glide = { fx: pos.x, fy: pos.y, t0: now, ms: clamp((Math.PI / 2) * dist / TOP_SPEED, 250, 900) };
+      glide = { fx: pos.x, fy: pos.y, t0: now, ms: clamp((Math.PI / 2) * dist / TOP_SPEED, 250, 1400) };
     }
-    const was = pos.x;
+    const was = pos.x, wasY = pos.y;
     if (glide) {
       const t = Math.min(1, (now - glide.t0) / glide.ms);
       const k = easeInOut(t);
@@ -112,6 +113,13 @@ export function createPen(root, { onOpen = null } = {}) {
       const a = 1 - Math.exp(-dt * (mode === 'speaking' ? 22 : 12));
       pos.x += (at.x - pos.x) * a;
       pos.y += (at.y - pos.y) * a;
+    }
+    // Never more than about 20 px in one frame (scaled for a late frame), however far it has to go.
+    const step = Math.hypot(pos.x - was, pos.y - wasY), most = MAX_STEP_PX * Math.max(1, dt * 60);
+    if (step > most && !(mode === 'listening' || mode === 'thinking') && !quick) {
+      pos.x = was + ((pos.x - was) * most) / step;
+      pos.y = wasY + ((pos.y - wasY) * most) / step;
+      if (glide) glide = { fx: pos.x, fy: pos.y, t0: now, ms: clamp((Math.PI / 2) * Math.hypot(at.x - pos.x, at.y - pos.y) / TOP_SPEED, 200, 1400) };
     }
     lastGoal = at;
     const speed = dt ? (pos.x - was) / dt : 0;
