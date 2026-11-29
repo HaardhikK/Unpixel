@@ -275,8 +275,9 @@ export async function answer({ text, frame = null, title = '', sourcePart = null
     const [early, seen] = await Promise.all([drawPlanning, seeing.catch(() => ({}))]);
     if (signal?.aborted) throw signal.reason;
     let planned = early;
+    let refersTo = null;
     if (!drawPlanning) {
-      const refersTo = isNameless(text) ? await referent(seen) : null;
+      refersTo = isNameless(text) ? await referent(seen) : null;
       const context = isNameless(text) && !refersTo && windowTitle && !/^youtube video$/i.test(windowTitle) ? await searchTitle() : [];
       if (refersTo) record('refers to', 'local', '', 0, 'ok', `${refersTo.subject} (from ${refersTo.from})`);
       planned = await timed('draw plan', 'gemini', MODELS.flash,
@@ -285,6 +286,20 @@ export async function answer({ text, frame = null, title = '', sourcePart = null
       if (signal?.aborted) throw signal.reason;
     }
     // "A diagram of this" with a figure on screen (a paper's architecture) means F13's redraw of that very figure.
+    // The planner did not answer in time: the request is still for a picture alone, so one is asked for by the
+    // subject already known (what "it" refers to, or what was seen on screen), never traded for an explanation.
+    const known = String(refersTo?.subject || seen.subject || '').replace(/[<>]/g, '').trim().split(/\s+/).slice(0, 6).join(' ');
+    if (!planned && known) {
+      planned = {
+        subject: known,
+        label: known.toLowerCase(),
+        kind: 'drawing',
+        request: `${known}, three-quarter view`,
+        say: `Here is the ${known.toLowerCase()}.`,
+        followups: ['How does it work?', 'What are its main parts?', 'Show what is inside'],
+      };
+      record('draw plan', 'local', '', 0, 'ok', `${known}: drawing "${planned.request}" (planner did not answer)`);
+    }
     screenShot = seen.screenFigure ?? null;
     const fig = screenShot?.diagram ? screenShot : null;
     const plan = fig
