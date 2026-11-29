@@ -1,8 +1,15 @@
-const INK = '#1d1f23';
-const DOT_PX = 3.6;
-const LABEL_PX = 13;
+// The paper theme: pen for names and dots, pencil for the coast, the land a shade lighter than the paper.
+const INK = '#23211e';
+const PENCIL = '#6f6a63';
+const LAND = '#fbf7ee';
+const PAPER = '#f6efe1';
+const DOT_PX = 3.4;
+const LABEL_PX = 14;
 const GAP_PX = 6;
 const AIR_PX = 4;
+// How far a name may stand off its dot (in steps of the usual gap); past the first, a short pen line joins them.
+const REACH = [1, 2.4, 3.8];
+const NS = 'http://www.w3.org/2000/svg';
 
 const unitsPerPx = (n) => {
   const m = n.getScreenCTM();
@@ -10,8 +17,8 @@ const unitsPerPx = (n) => {
 };
 
 // F13's maps carry blobs for each place, hairline strokes on every shape and labels set for a 100-unit
-// page. Here: land in one pale tone, one clean 1.5 px border, a dot per place, and its name beside it
-// at a fixed readable size. `layout()` runs whenever the picture changes size.
+// page. Here: land a shade lighter than the paper, one pencil coastline, a pen dot per place, and its
+// name beside it in the hand font at a fixed readable size. `layout()` runs once the picture's size holds.
 export function tidyMap(svg) {
   svg.setAttribute('stroke', 'none');
   const tagged = [...svg.querySelectorAll('[data-name]')];
@@ -32,20 +39,25 @@ export function tidyMap(svg) {
     const shapes = n.matches('polygon, path, polyline, rect') ? [n] : [...n.querySelectorAll('polygon, path, polyline, rect')];
     if (/border|coast/i.test(name)) {
       shapes.forEach((s) => {
-        s.setAttribute('stroke', '#3a3f47');
-        s.setAttribute('stroke-width', '1.5');
+        s.setAttribute('stroke', PENCIL);
+        s.setAttribute('stroke-width', '1.2');
         s.setAttribute('stroke-linejoin', 'round');
         s.setAttribute('vector-effect', 'non-scaling-stroke');
         s.setAttribute('fill', 'none');
       });
     } else if (/outline|land|sea|shore/i.test(name)) {
-      shapes.forEach((s) => s.setAttribute('fill', '#eef0f3'));
+      shapes.forEach((s) => s.setAttribute('fill', LAND));
     }
   }
-  for (const { text } of places) {
+  for (const place of places) {
+    const { text } = place;
     if (!text) continue;
     text.setAttribute('fill', INK);
-    text.setAttribute('font-weight', '500');
+    text.setAttribute('font-weight', '400');
+    text.classList.add('map-name');
+    place.leader = document.createElementNS(NS, 'line');
+    for (const [k, v] of Object.entries({ stroke: INK, 'stroke-width': '1', 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke', display: 'none' })) place.leader.setAttribute(k, v);
+    text.before(place.leader);
   }
   const land = tagged.filter((n) => /outline|land/i.test(n.dataset.name))
     .flatMap((n) => (n.matches('polygon, path, rect') ? [n] : [...n.querySelectorAll('polygon, path, rect')]));
@@ -70,12 +82,12 @@ export function tidyMap(svg) {
       const taken = [];
       const hits = (r) => taken.filter((o) => r.left < o.right + 2 && o.left < r.right + 2 && r.top < o.bottom + 2 && o.top < r.bottom + 2).length;
       for (const { dot } of places) taken.push(dot.getBoundingClientRect());
-      for (const { dot, text } of places) {
+      for (const { dot, text, leader } of places) {
         const u = unitsPerPx(dot);
         const cx = +dot.getAttribute('cx'), cy = +dot.getAttribute('cy');
         dot.setAttribute('r', (DOT_PX * u).toFixed(4));
         dot.setAttribute('fill', INK);
-        dot.setAttribute('stroke', '#ffffff');
+        dot.setAttribute('stroke', PAPER);
         dot.setAttribute('stroke-width', '1.5');
         dot.setAttribute('vector-effect', 'non-scaling-stroke');
         if (!text) continue;
@@ -83,26 +95,41 @@ export function tidyMap(svg) {
         // The label shares the dot's coordinates when both sit in the same group; otherwise map through the screen.
         const p = new DOMPoint(cx, cy).matrixTransform(dot.getScreenCTM()).matrixTransform(text.getScreenCTM().inverse());
         text.setAttribute('font-size', (LABEL_PX * t).toFixed(4));
-        // Beside the dot on whichever side keeps the name off the coastline, right first.
-        const off = (DOT_PX + GAP_PX) * t, mid = LABEL_PX * 0.35 * t;
-        const spots = [
-          ['start', p.x + off, p.y + mid], ['end', p.x - off, p.y + mid],
-          ['middle', p.x, p.y - off - mid], ['middle', p.x, p.y + off + LABEL_PX * 0.9 * t],
-        ];
+        // Beside the dot on whichever side keeps the name clear of the coastline, right first; if no
+        // side is clear, further out (inside or outside the land) with a short pen leader.
+        const mid = LABEL_PX * 0.35 * t;
         let best = null;
-        for (const [anchor, x, y] of spots) {
-          text.setAttribute('text-anchor', anchor);
-          text.setAttribute('x', x.toFixed(4));
-          text.setAttribute('y', y.toFixed(4));
-          const { cross, inside } = land.length ? crossing(text) : { cross: 0, inside: true };
-          // Never on another place's name or dot; then off the coastline; inside the land if it can be.
-          const cost = hits(text.getBoundingClientRect()) * 100 + cross * 10 + (inside ? 0 : 1);
-          if (!best || cost < best.cost) best = { cost, anchor, x, y };
-          if (cost === 0) break;
+        for (const [k, reach] of REACH.entries()) {
+          const off = (DOT_PX + GAP_PX * reach) * t;
+          const spots = [
+            ['start', p.x + off, p.y + mid, 1, 0], ['end', p.x - off, p.y + mid, -1, 0],
+            ['middle', p.x, p.y - off - mid, 0, -1], ['middle', p.x, p.y + off + LABEL_PX * 0.9 * t, 0, 1],
+          ];
+          for (const [anchor, x, y, dx, dy] of spots) {
+            text.setAttribute('text-anchor', anchor);
+            text.setAttribute('x', x.toFixed(4));
+            text.setAttribute('y', y.toFixed(4));
+            const { cross, inside } = land.length ? crossing(text) : { cross: 0, inside: true };
+            // Never on another place's name or dot; never across the coast; close to its dot; inside if it can be.
+            const cost = hits(text.getBoundingClientRect()) * 100 + cross * 30 + k * 4 + (inside ? 0 : 1);
+            if (!best || cost < best.cost) best = { cost, anchor, x, y, k, off, dx, dy };
+            if (cost === 0) break;
+          }
+          if (best.cost < 30) break;
         }
         text.setAttribute('text-anchor', best.anchor);
         text.setAttribute('x', best.x.toFixed(4));
         text.setAttribute('y', best.y.toFixed(4));
+        if (best.k > 0) {
+          const from = (DOT_PX + 2) * t, to = best.off - 3 * t;
+          leader.setAttribute('x1', (p.x + best.dx * from).toFixed(4));
+          leader.setAttribute('y1', (p.y + best.dy * from).toFixed(4));
+          leader.setAttribute('x2', (p.x + best.dx * to).toFixed(4));
+          leader.setAttribute('y2', (p.y + best.dy * to).toFixed(4));
+          leader.removeAttribute('display');
+        } else {
+          leader.setAttribute('display', 'none');
+        }
         taken.push(text.getBoundingClientRect());
       }
     },

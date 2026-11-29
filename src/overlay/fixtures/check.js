@@ -117,6 +117,42 @@ export async function runCheck() {
   await tick();
   expect('Clear mid-drag clears the grabbing cursor', grabbing && !document.documentElement.classList.contains('dragging'), grabbing ? '' : 'the drag never started');
 
+  // The glass: on hover the inside shows only in a round lens of a sensible size at the pointer, even
+  // when a Shift key-up was lost (as after a Ctrl+Shift hotkey in the click-through window).
+  const outside = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240">'
+    + ['front', 'middle', 'back'].map((n, i) => `<g data-component-id="${i + 1}"><!--${n}--><rect x="${10 + i * 130}" y="20" width="120" height="200" fill="#888"/></g>`).join('') + '</svg>';
+  const inner = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><g data-component-id="1"><!--core--><rect x="10" y="20" width="380" height="200" fill="#36c"/></g></svg>';
+  emit('state', { state: 'thinking' });
+  emit('asset', { id: 'g1', status: 'ready', svg: outside, answer: 'lens' });
+  emit('script', script('lens', [{ say: 'Here it is.', show: { type: 'picture', card: 'c1', asset: 'g1' } }], { assets: [{ id: 'g1', kind: 'drawing' }], followups: ['x?'] }));
+  emit('state', { state: 'speaking' });
+  emit('asset-layer', { id: 'g1', layer: 'interior', status: 'ready', svg: inner, answer: 'lens' });
+  const pic = await until(() => document.querySelector('#stage .pic-svg [data-layer="interior"]'), 30000) && document.querySelector('#stage .pic-svg');
+  let lensOk = false, lensDetail = 'no interior layer';
+  if (pic) {
+    await until(() => document.querySelectorAll('#pills .ask').length > 0, 30000);
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    const r = pic.getBoundingClientRect();
+    const at = { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
+    const target = pic.querySelector('[data-name="middle"]') || pic;
+    for (let i = 0; i < 25; i++) {
+      target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: at.x, clientY: at.y, shiftKey: false }));
+      await tick();
+    }
+    const circle = pic.querySelector('mask[id^="lens-show"] circle');
+    const m = pic.getScreenCTM();
+    const radius = circle && m ? +circle.getAttribute('r') * Math.hypot(m.a, m.b) : 0;
+    const centre = circle && m ? new DOMPoint(+circle.getAttribute('cx'), +circle.getAttribute('cy')).matrixTransform(m) : { x: -1e4, y: -1e4 };
+    const masked = !!pic.querySelector('[data-layer="interior"][mask]');
+    const rim = pic.querySelector('.lens-glass');
+    const rimOn = rim && rim.getAttribute('display') !== 'none' && +rim.getAttribute('opacity') > 0.5;
+    const near = Math.hypot(centre.x - at.x, centre.y - at.y) < radius;
+    lensOk = masked && rimOn && near && radius >= 65 && radius <= 130;
+    lensDetail = `radius ${Math.round(radius)} px, masked ${masked}, rim ${!!rimOn}, at pointer ${near}`;
+    dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
+  }
+  expect('the glass is a round lens at the pointer (65–130 px), the rest stays outside', lensOk, lensDetail);
+
   // Malformed and stale events are dropped quietly.
   for (const name of ['asset-layer', 'words', 'beats', 'beat', 'script-end', 'asset', 'progress', 'script', 'audio', 'state', 'cursor', 'clear']) {
     emit(name, undefined);

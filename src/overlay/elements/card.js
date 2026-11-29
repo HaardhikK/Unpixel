@@ -1,10 +1,11 @@
-import { el, settle } from '../motion.js';
+import { el, rem, settle } from '../motion.js';
+import { bullet, edge, pill } from './edge.js';
 import { typeText } from './text.js';
 
 // A new line starts writing once the card has grown to hold it (the card eases its height).
 const WRITE_AFTER_MS = 320;
 
-// A plain white card: a slim title strip with a small lowercase label (also where it is picked up),
+// A paper card with one pencil edge: a slim title strip with a small lowercase label (also where it is picked up),
 // then the lines and pictures an answer adds one by one. The empty frame comes first; everything else
 // is written in. `bare`: a draw-only answer, the picture floating on the desktop with no card round it.
 export function createCard({ label, pen, bare = false }) {
@@ -16,6 +17,9 @@ export function createCard({ label, pen, bare = false }) {
   inner.append(bar, body);
   paper.append(inner);
   root.append(paper);
+  const key = (label || 'card').toLowerCase();
+  if (!bare) edge(root, { r: 12, key });
+  let marks = 0;
 
   const typing = new Set();
   const type = (target, text, opts) => {
@@ -44,7 +48,7 @@ export function createCard({ label, pen, bare = false }) {
       if (!text.trim()) return;
       tagRow = null;
       const item = el('div', 'item point');
-      const mark = el('i', 'p-mark');
+      const mark = bullet(Math.round(rem() * 0.55), key, marks++);
       const words = el('span', 'p-text');
       item.append(mark, words);
       body.append(item);
@@ -61,6 +65,7 @@ export function createCard({ label, pen, bare = false }) {
       const words = el('span', 'tag-text');
       tag.append(words);
       tagRow.append(tag);
+      pill(tag, `${key}:tag:${text}`);
       settle(tag, { delay: 100, dy: 0 });
       await type(words, text, { cps: 30, delay: 260 });
     },

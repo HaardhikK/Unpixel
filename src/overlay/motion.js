@@ -18,6 +18,29 @@ export function settle(el, { delay = 0, duration = 340, dx = 0, dy = 5 } = {}) {
   );
 }
 
+// Lets a frame paint between two heavy steps (also in a hidden window, where frames do not come).
+export function nextFrame() {
+  return new Promise((resolve) => {
+    let done = false;
+    const go = () => { if (!done) { done = true; resolve(); } };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 60);
+  });
+}
+
+// Something just inserted into a card takes its room by easing open, so what is below it glides down
+// instead of jumping.
+export function grow(el, duration = 320) {
+  if (reducedMotion() || !el.isConnected) return;
+  const h = el.offsetHeight;
+  if (!h) return;
+  const { marginTop, marginBottom } = getComputedStyle(el);
+  el.animate(
+    [{ height: '0px', marginTop: '0px', marginBottom: '0px', overflow: 'hidden' }, { height: h + 'px', marginTop, marginBottom, overflow: 'hidden' }],
+    { duration, easing: EASE_OUT },
+  );
+}
+
 // Runs `fn` once when the animation ends, or at its end time (+100 ms) if it never does: a hidden or
 // busy window does not advance animations, and no state may wait on one. Resolves when `fn` has run.
 export function whenDone(anim, fn = () => {}) {

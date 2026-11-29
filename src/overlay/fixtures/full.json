@@ -10,7 +10,9 @@
       "ms": 12960
     },
     "a2": {
-      "svg": "assets/exploded_jet_engine.svg",
+      "svg": "assets/turbofan_exploded.svg",
+      "png": "assets/turbofan_exploded.webp",
+      "pngViewBox": "0 0 1024 688",
       "at": 2.0,
       "ms": 21400
     },

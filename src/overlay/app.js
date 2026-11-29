@@ -207,6 +207,7 @@ on('backdrop', ({ dark }) => {
   pen.setBackdrop(!!dark);
   if (demo) document.documentElement.classList.toggle('backdrop-dark', !!dark);
 });
+on('notebook', () => pen.press());
 on('transcript', ({ text }) => status.transcript(typeof text === 'string' ? text : ''));
 on('progress', ({ text }) => status.progress(typeof text === 'string' ? text : ''));
 on('progress-audio', ({ pcm, sampleRate }) => { if (state === 'thinking' && !player && pcm && isNum(sampleRate)) voiceOver.enqueue(pcm, sampleRate); });

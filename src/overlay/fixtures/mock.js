@@ -35,6 +35,42 @@ const NOTES = {
   'interstage skirt': 'The black band between the two stages, where they let go of each other.',
   'grid fin': 'Lattice fins that fold out to steer the booster back to its landing spot.',
   'engine nozzle': 'The bell of an engine. Nine of them push the whole rocket off the pad.',
+  handle: 'A grip on the casing, so the crew can lift a panel away when they service the engine.',
+  'hatch latch': 'It locks an access panel shut, so the fast air outside cannot pry it open in flight.',
+  'access panel handle': 'The grip used to swing an access panel open on the ground.',
+  'accessory gear box': 'A box of gears driven by the shaft. It runs the fuel pump, the oil pump and the generator.',
+  'air intake': 'The open front where the air enters, slowed and smoothed before it reaches the fan.',
+  'casing cutaway edge': 'Where the drawing cuts the casing open, so you can see inside.',
+  'combustor dome': 'The front of the burner. It swirls fuel into the squeezed air so it burns evenly.',
+  'combustor liner': 'The hot wall of the burner. Small holes let cooler air in to keep the flame in the middle.',
+  'combustor support bracket': 'It holds the burner in place inside the casing while it heats and grows.',
+  'cowling interior': 'The inside face of the outer cover, smooth so the bypass air flows cleanly.',
+  'engine cowling': 'The outer cover of the engine; it opens like a clamshell for maintenance.',
+  'exhaust cone tip': 'The very end of the exhaust cone, where the gas streams finally meet.',
+  'fan casing': 'The strong ring round the fan. It holds the blades in if one ever breaks off.',
+  'fan hub': 'The centre the fan blades are fixed to; the shaft turns it.',
+  'interstage ring': 'A ring between two rows of blades that guides the air from one row to the next.',
+  'shaft collar': 'A ring that holds the shaft in place in its bearings.',
+  spinner: 'The pointed cap on the fan hub. It splits the incoming air smoothly round the centre.',
+  'turbine casing': 'The case round the turbine that keeps the hot gas on the blades.',
+  'turbine shroud': 'A tight ring at the turbine blade tips, so little gas leaks past them.',
+  'turbine wheel': 'The disc that carries the turbine blades; the hot gas spins it.',
+  compressor: 'The rows of blades that squeeze the air many times before the fuel burns in it.',
+  'engine casing': 'The core’s outer shell, holding the compressor, burner and turbine in a line.',
+  'fan duct': 'The ring-shaped channel the bypass air flows through around the core.',
+  'fuel line': 'The pipe that brings fuel from the wing tanks to the burner.',
+  'inlet lip': 'The smooth front rim of the engine. It guides air into the fan without letting it tumble.',
+  'inlet ring': 'The front ring of the casing that the inlet lip is fixed to.',
+  'nozzle interior': 'The inside of the exhaust nozzle, shaped to speed the hot gas up.',
+  'rotor shaft': 'The long spindle that links the turbine at the back to the fan and compressor at the front.',
+  'stage divider': 'A thin ring that separates one row of blades from the next.',
+  'turbine rotor': 'The spinning part of the turbine; it takes power from the hot gas.',
+  'engine mount': 'The frame that fixes the nine engines to the bottom of the first stage.',
+  'first stage': 'The tall lower booster. It burns for under three minutes, then flies back to land.',
+  'second stage': 'The short upper rocket that carries the payload the rest of the way to orbit.',
+  'grid flap': 'One panel of a grid fin; together they bite the air to steer the falling booster.',
+  'stage separation skirt': 'The band where the two stages let go of each other high above the ground.',
+  interstage: 'The black section between the stages; it covers the second stage engine.',
 };
 const FIRST_BEATS = 4;
 const LABELS_AFTER_S = 3;
@@ -169,7 +205,7 @@ export function createMockBridge(first) {
         run(pick(payload.text), true);
       } else if (name === 'part-info') {
         const part = String(payload.part || '').toLowerCase();
-        const text = NOTES[part] || `The ${part} is one of the parts of ${payload.subject || 'this'}.`;
+        const text = NOTES[part] || '';
         setTimeout(() => emit('part-info', { id: payload.id, text }), 400);
       } else if (name === 'open-notebook') {
         console.log('demo: the notebook would open now');

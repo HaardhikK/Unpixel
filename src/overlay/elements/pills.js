@@ -1,8 +1,10 @@
 import { el, settle, whenDone } from '../motion.js';
+import { pill } from './edge.js';
 
 const BUBBLE = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2.5h8a1.5 1.5 0 0 1 1.5 1.5v4.5A1.5 1.5 0 0 1 11 10H6.5L3.6 12.3V10H3A1.5 1.5 0 0 1 1.5 8.5V4A1.5 1.5 0 0 1 3 2.5Z" '
   + 'fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 const CLEAR_PX = 16;
+const EDGE_PX = 24;
 
 const hits = (a, b) => a.x < b.x + b.w + CLEAR_PX && b.x < a.x + a.w + CLEAR_PX && a.y < b.y + b.h + CLEAR_PX && b.y < a.y + a.h + CLEAR_PX;
 
@@ -24,12 +26,15 @@ export function createPills(root, { onAsk, onClear }) {
     const r = root.getBoundingClientRect();
     const fits = (x, y) => !rects.some((o) => hits({ x, y, w: r.width, h: r.height }, o));
     if (fits(r.left, r.top)) return;
+    // Lined up under a card (the lowest one first), never under a lone photo; 24 px off the screen's edges.
+    const cardsFirst = rects.filter((o) => o.card).sort((a, b) => b.y + b.h - (a.y + a.h));
     const lowest = rects.reduce((a, o) => (o.y + o.h > a.y + a.h ? o : a), rects[0]);
-    const clampX = (x) => Math.max(CLEAR_PX, Math.min(innerWidth - r.width - CLEAR_PX, x));
+    const clampX = (x) => Math.max(EDGE_PX, Math.min(innerWidth - r.width - EDGE_PX, x));
     const spots = [
+      ...cardsFirst.map((c) => ({ x: clampX(c.x), y: c.y + c.h + CLEAR_PX })),
       { x: clampX(lowest.x), y: lowest.y + lowest.h + CLEAR_PX },
-      { x: clampX(rects[0].x), y: innerHeight - r.height - CLEAR_PX },
-      { x: innerWidth - r.width - CLEAR_PX, y: innerHeight - r.height - CLEAR_PX },
+      { x: clampX(rects[0].x), y: innerHeight - r.height - EDGE_PX },
+      { x: innerWidth - r.width - EDGE_PX, y: innerHeight - r.height - EDGE_PX },
     ].filter((p) => p.y + r.height <= innerHeight - 4);
     const spot = spots.find((p) => fits(p.x, p.y)) || spots[0];
     if (!spot) return;
@@ -80,6 +85,7 @@ export function createPills(root, { onAsk, onClear }) {
       askRow.append(b);
     });
     const all = [clear, ...askRow.children];
+    all.forEach((b, i) => pill(b, i ? b.textContent : 'clear'));
     all.forEach((b) => { b.style.opacity = '0'; });
     place(rects);
     all.forEach((b, i) => settle(b, { delay: i * 90, dy: 6, duration: 240 }));

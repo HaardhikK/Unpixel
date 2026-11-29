@@ -1,4 +1,4 @@
-import { EASE_OUT, el, reducedMotion, rem, whenDone } from '../motion.js';
+import { EASE_OUT, el, nextFrame, reducedMotion, rem, whenDone } from '../motion.js';
 import { createPlaceholder } from './placeholder.js';
 import { createReveal } from '../reveal.js';
 import { createDrawingReveal, placeShading } from '../drawing.js';
@@ -19,6 +19,10 @@ const TALL_BELOW = 0.62;
 const TALL_MAX_W = 0.56;
 const PLACEHOLDER_ASPECT = { drawing: 4 / 3, diagram: 16 / 10, chart: 16 / 9, map: 4 / 3 };
 const LABEL_ROOM = 64;
+const MAP_SETTLE_MS = 140;
+// Block text on a moving figure is aimed at this size on screen.
+const MIN_FIGURE_TEXT_PX = 12.5;
+const MAP_GROW = 1.35;
 const lower = (list) => new Set(list.map((n) => n.toLowerCase().trim()));
 const words = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 // A label the script will ask for: its words and the reveal's words overlap.
@@ -35,7 +39,7 @@ const asked = (label, matches) => matches.some((m) => {
 // `tallHeight`, when given, lets a tall narrow drawing stand that high instead of being a sliver in a
 // wide box: at the right of the card with its lines beside it when `beside` (enough lines will
 // come), else centred.
-export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 0, figureHeight = 0, beside = true, pen, diagramFigure = false, complete = false, only = null, expect = null }) {
+export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 0, figureHeight = 0, figureWidth = 0, beside = true, pen, diagramFigure = false, complete = false, only = null, expect = null }) {
   const figure = el('figure', 'item picture');
   const box = el('div', 'pic-box');
   figure.append(box);
@@ -44,7 +48,7 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
   let limit = maxHeight;
   let svg = null, text = null, layer = null, map = null;
   let holder = null, reveal = null, gone = false, laterLabels = null;
-  let tall = false, labelSide = 0, upright = false;
+  let tall = false, labelSide = 0, upright = false, mapLater = 0;
 
   function size() {
     if (tall) {
@@ -79,7 +83,8 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
     const w = box.clientWidth;
     if (!svg || !w) return;
     if (layer) layer.layout(w, box.clientHeight);
-    if (map) map.layout();
+    // A map's names are placed by testing spots against the coast (many layouts): once the size holds.
+    if (map) { clearTimeout(mapLater); mapLater = setTimeout(() => map.layout(), MAP_SETTLE_MS); }
     if (Number.isFinite(text?.smallest)) {
       text.apply(growthFor(w));
       const out = text.settle();
@@ -103,9 +108,14 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
     // Labels named in `drop` are left out, and their parts are never picked out by name. `layers`
     // ({ interior, exploded }: each { svg, png, pngViewBox }) are extra views a drawing can open into.
     async setSvg(markup, drop = [], png = null, pngViewBox = '', layers = null) {
+      // Heavy steps (clean, lay out, place the shading, set up the build) each get their own frame,
+      // so a picture arriving never holds the page still.
+      await nextFrame();
+      if (gone) return null;
       const clean = sanitizeSvg(markup);
       if (!clean) return this.fail();
       await document.fonts.ready;
+      await nextFrame();
       if (gone) return null;
       // From the placeholder's size to the picture's own, eased, never in one frame.
       const was = box.offsetHeight;
@@ -128,25 +138,23 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
       if (!png && ((diagramFigure && drawing) || structured)) {
         const backup = svg.cloneNode(true);
         try {
-          // Chart and figure text at the card's label size, each block grown only as far as it stays
-          // clear of its neighbours and inside its own shape.
-          // A figure is framed on what it draws, not on F13's page around it.
+          // A figure is framed on what it draws, not on F13's page around it. The flow engine sets
+          // the text of charts itself; its analysis runs in slices, and only once it is `ready` are
+          // the steps and the figure's real proportions known.
           if (diagramFigure) frameOn();
-          const vb = svg.viewBox.baseVal;
-          const grow = vb.width ? prepareText(svg) : null;
-          if (grow && Number.isFinite(grow.smallest)) {
-            const shown = Math.min(width, (vb.width / vb.height) * limit);
-            grow.apply(TEXT_PX / (grow.smallest * (shown / vb.width)));
-            grow.settle();
-          }
-          const engine = createFlow(svg);
+          const engine = createFlow(svg, { keepAspect: false, minTextPx: MIN_FIGURE_TEXT_PX });
+          await engine.ready;
+          if (gone) { engine.destroy(); return null; }
           if (!engine.steps.length) { engine.destroy(); throw new Error('No motion steps'); }
           aspect = svg.viewBox.baseVal.width / svg.viewBox.baseVal.height;
-          // An upright figure (a model's architecture) stands taller than a chart, and its card narrows
-          // to it, so the figure fills the card instead of floating in white.
-          if (figureHeight && aspect < 1) {
+          // A figure (a model's architecture) gets as much room as the screen allows: as tall as its
+          // card can stand and as wide as its proportions need, so its block text is as large as it
+          // can be; its card narrows or widens to it.
+          if (figureHeight && diagramFigure) {
             upright = true;
-            limit = Math.max(limit, figureHeight);
+            const f = engine.fit({ width: figureWidth || width, height: figureHeight, minTextPx: MIN_FIGURE_TEXT_PX });
+            if (f.aspect) aspect = f.aspect;
+            limit = Math.max(limit, Math.min(figureHeight, f.height || figureHeight));
             figure.dispatchEvent(new CustomEvent('picture-width', { bubbles: true, detail: aspect * limit }));
           }
           size();
@@ -181,6 +189,8 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
       // Frame, size for the card, set the text for that size, and frame again around the result.
       text.apply(1);
       let parts = frameOn();
+      // An upright map stands a little taller, so its names have room inside the land.
+      if (map && tallHeight && aspect < 1) limit = Math.max(limit, Math.min(tallHeight, limit * MAP_GROW));
       if (drawing && tallHeight && aspect < TALL_BELOW) {
         tall = true;
         limit = Math.max(limit, beside ? tallHeight : tallHeight * 0.84);
@@ -201,10 +211,14 @@ export function createPicture({ id = null, kind, width, maxHeight, tallHeight = 
         size();
       }
       if (drawing) parts = svg.getBBox();
+      await nextFrame();
+      if (gone) return null;
       const shading = drawing && png ? await placeShading(svg, png, parts, pngViewBox) : null;
       if (gone) return null;
       // A frameless model gets its white edge and shadow as a still image under it.
       if (shading && box.closest('.card.bare')) await addStickerEdge(svg, shading).catch(() => null);
+      await nextFrame();
+      if (gone) return null;
       if (labels.length) layer = createLabelLayer(labels, box, svg);
       size();
       fitInside();

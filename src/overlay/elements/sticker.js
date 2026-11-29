@@ -10,23 +10,27 @@ export async function addStickerEdge(svg, image) {
   await img.decode();
   const shown = image.getBoundingClientRect().width;
   if (!shown || !svg.isConnected) return null;
+  // Drawn at the size it is shown (device pixels, never more than the picture's own): a canvas the
+  // size of the full picture took ~1 s to filter and read back.
+  const s = Math.min(1, (shown * Math.max(1, devicePixelRatio)) / img.naturalWidth);
+  const w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
   // Canvas pixels per screen pixel, so the edge is the same width on any picture.
-  const k = img.naturalWidth / shown;
+  const k = w / shown;
   const e = EDGE_PX * k, d = DROP_PX * k;
   const pad = Math.ceil(e + d * 2);
   const c = document.createElement('canvas');
-  c.width = img.naturalWidth + pad * 2;
-  c.height = img.naturalHeight + pad * 2;
+  c.width = w + pad * 2;
+  c.height = h + pad * 2;
   const g = c.getContext('2d');
-  g.filter = `drop-shadow(${e}px 0 0 #fff) drop-shadow(${-e}px 0 0 #fff) drop-shadow(0 ${e}px 0 #fff) drop-shadow(0 ${-e}px 0 #fff) drop-shadow(0 ${d}px ${d / 2}px rgba(10, 14, 20, .3))`;
-  g.drawImage(img, pad, pad);
+  g.filter = `drop-shadow(${e}px 0 0 #fbf7ee) drop-shadow(${-e}px 0 0 #fbf7ee) drop-shadow(0 ${e}px 0 #fbf7ee) drop-shadow(0 ${-e}px 0 #fbf7ee) drop-shadow(0 ${d}px ${d / 2}px rgba(38, 28, 14, .3))`;
+  g.drawImage(img, pad, pad, w, h);
   // Only the edge and the shadow stay: under the faint ghost the picture must not show through.
   g.filter = 'none';
   g.globalCompositeOperation = 'destination-out';
-  g.drawImage(img, pad, pad);
+  g.drawImage(img, pad, pad, w, h);
   const blob = await new Promise((r) => c.toBlob(r));
   if (!blob || !svg.isConnected) return null;
-  const unit = +image.getAttribute('width') / img.naturalWidth;
+  const unit = +image.getAttribute('width') / w;
   const edge = document.createElementNS('http://www.w3.org/2000/svg', 'image');
   edge.setAttribute('class', 'pic-edge');
   edge.setAttribute('href', URL.createObjectURL(blob));

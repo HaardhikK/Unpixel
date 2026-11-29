@@ -6,6 +6,8 @@ const PURIFY = {
   ALLOW_DATA_ATTR: true,
   RETURN_DOM_FRAGMENT: true,
 };
+const IN_PLACE = { ...PURIFY, RETURN_DOM_FRAGMENT: false, IN_PLACE: true };
+const GEOMETRY = /^[\d\s.,eE+\-MmLlHhVvCcSsQqTtAaZz]*$/;
 
 let hooked = false;
 function installHook() {
@@ -50,8 +52,26 @@ export function sanitizeSvg(text) {
       if (next && name && !next.hasAttribute('data-name')) next.setAttribute('data-name', name);
     }
   }
-  const frag = window.DOMPurify.sanitize(new XMLSerializer().serializeToString(root), PURIFY);
-  const svg = frag && frag.querySelector('svg');
+  // Cleaned where it was parsed (no second serialise-and-parse pass, which cost as much as the clean).
+  // Path data made only of numbers and path commands cannot carry anything harmful; it is set aside
+  // during the clean (its long strings were most of the cost) and put back on the same nodes.
+  let svg = null;
+  const geometry = new Map();
+  try {
+    for (const n of root.querySelectorAll('[d], [points]')) {
+      for (const a of ['d', 'points']) {
+        const v = n.getAttribute(a);
+        if (v && v.length > 64 && GEOMETRY.test(v)) { geometry.set(n, [a, v]); n.setAttribute(a, '0'); }
+      }
+    }
+    window.DOMPurify.sanitize(root, IN_PLACE);
+    for (const [n, [a, v]] of geometry) if (n.hasAttribute(a)) n.setAttribute(a, v);
+    svg = root;
+  } catch {
+    for (const [n, [a, v]] of geometry) n.setAttribute(a, v);
+    const frag = window.DOMPurify.sanitize(new XMLSerializer().serializeToString(root), PURIFY);
+    svg = frag && frag.querySelector('svg');
+  }
   if (!svg) return null;
   // Pictures sit straight on the card: no paper of their own behind them.
   for (const n of svg.querySelectorAll(':scope > rect, [data-name="paper"]')) {

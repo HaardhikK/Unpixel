@@ -267,8 +267,10 @@ export function createDrawingReveal(svg, { pen = null, labels = [], quiet = [], 
 function createInk(svg, image, steps) {
   const n = ++inks;
   const vb = svg.viewBox.baseVal;
-  const big = { x: vb.x - vb.width, y: vb.y - vb.height, width: vb.width * 3, height: vb.height * 3 };
-  const region = { x: big.x, y: big.y, width: big.width, height: big.height };
+  // The mask and its blur cover the drawing's own frame and a little more (the parts, grown and
+  // feathered, never reach further): every frame of an ink-in re-renders this area, so it stays small.
+  const mx = vb.width * 0.08, my = vb.height * 0.08;
+  const region = { x: vb.x - mx, y: vb.y - my, width: vb.width + 2 * mx, height: vb.height + 2 * my };
   const defs = svgNode('defs');
   const soft = svgNode('filter', { id: `ink-soft-${n}`, filterUnits: 'userSpaceOnUse', ...region });
   const blur = svgNode('feGaussianBlur', { stdDeviation: '1' });

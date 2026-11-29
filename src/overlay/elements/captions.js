@@ -1,4 +1,5 @@
 import { el, rem } from '../motion.js';
+import { edge } from './edge.js';
 
 const GAP = 10;
 const LINES = 2;
@@ -43,7 +44,7 @@ function wordTimes(words, known, start, end) {
   });
 }
 
-// The sentence being spoken, revealed word by word on the speech clock, in a white strip docked
+// The sentence being spoken, revealed word by word on the speech clock, in a paper strip docked
 // under the card it belongs to (or at the bottom centre when there is no room there). A new sentence
 // crossfades in; a long one scrolls up a line at a time, never more than two lines in view.
 export function createCaptions(root) {
@@ -51,6 +52,7 @@ export function createCaptions(root) {
   const view = el('div', 'cap-view');
   box.append(view);
   root.append(box);
+  edge(box, { r: 12, key: 'captions' });
 
   const heard = new Map();
   let line = null;

@@ -1,5 +1,6 @@
 import { el, reducedMotion } from '../motion.js';
 import { sound } from '../sound.js';
+import { pill } from './edge.js';
 
 const ARROW = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6.5 5H11v4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const AGAIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8A4.5 4.5 0 1 1 11 4.6M11.3 2.6v2.3H9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -8,7 +9,7 @@ const REACH_PX = 26;
 const PER_STEP_PX = 14;
 const FLING_MS = 150;
 
-// Two small round buttons at the lower right of a moving diagram, once its answer is over: the arrow
+// Two small round buttons under the lower right of a moving diagram, once its answer is over: the arrow
 // takes the build (and then a tour of its blocks) one step on; pulled back and let go, it flings
 // through several steps, as many as the pull is long. The other plays the signal through it again.
 export function createStepControl(box, flow) {
@@ -22,9 +23,13 @@ export function createStepControl(box, flow) {
   again.setAttribute('aria-label', 'Play the flow again');
   again.innerHTML = AGAIN;
   root.append(again, step);
-  box.append(root);
   // A page without the overlay's styles (the notebook) keeps the picture plain.
-  if (getComputedStyle(root).position !== 'absolute') { root.remove(); return { show() {} }; }
+  if (!getComputedStyle(document.documentElement).getPropertyValue('--card-w')) return { show() {} };
+  // Under the picture at its right, never over a label; its room is kept from the start, so showing
+  // it moves nothing.
+  box.after(root);
+  pill(step, 'step');
+  pill(again, 'again');
 
   let press = null, pull = 0, flung = false;
   const stretch = (d) => REACH_PX * (1 - Math.exp(-d / (REACH_PX * 1.6)));

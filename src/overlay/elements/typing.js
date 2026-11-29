@@ -1,4 +1,5 @@
 import { el, settle, whenDone } from '../motion.js';
+import { edge } from './edge.js';
 
 // The small box for typing a question instead of saying it. Esc or a click elsewhere dismisses it.
 export function createTyping(root, { onSubmit, onToggle, onDismiss }) {
@@ -11,6 +12,7 @@ export function createTyping(root, { onSubmit, onToggle, onDismiss }) {
   input.spellcheck = false;
   input.setAttribute('aria-label', 'Question');
   form.append(tag, input);
+  edge(form, { r: 12, key: 'typing' });
 
   let open = false;
 

@@ -1,4 +1,5 @@
 import { el } from '../motion.js';
+import { edge, pill } from './edge.js';
 import { holdLayers } from './layers.js';
 
 const PARTS = '[data-component-id][data-name], [data-part][data-name]';
@@ -39,11 +40,14 @@ export function watchPartCards({ bridge, lesson, onAsk, onChange }) {
   more.type = 'button';
   card.append(name, text, more);
   document.body.append(card);
+  edge(card, { r: 12, key: 'part note' });
+  pill(more, 'ask more');
 
   let open = null;
   let asked = 0;
 
-  // Beside the part on whichever side covers the least of the picture, inside the window.
+  // Beside the picture (12 px clear of it) level with the part, on whichever side is free; only when
+  // no side is, beside the part itself. Never on the pills, the part or its hover tag.
   function place() {
     if (!open) return;
     const r = rectOf(open.nodes) || open.rect;
@@ -51,15 +55,20 @@ export function watchPartCards({ bridge, lesson, onAsk, onChange }) {
     const pic = open.svg.getBoundingClientRect();
     const w = card.offsetWidth, h = card.offsetHeight;
     const midX = r.left + r.width / 2 - w / 2, midY = r.top + r.height / 2 - h / 2;
-    const spots = [[r.right + GAP, midY], [r.left - GAP - w, midY], [midX, r.top - GAP - h], [midX, r.bottom + GAP]].map(([x, y]) => {
+    const grow = (b, k) => ({ left: b.left - k, top: b.top - k, right: b.right + k, bottom: b.bottom + k });
+    const avoid = [...document.querySelectorAll('.pills .pill')].map((p) => grow(p.getBoundingClientRect(), 12));
+    const tag = document.querySelector('.name-tag.on');
+    if (tag) avoid.push(grow(tag.getBoundingClientRect(), 8));
+    const clearPic = grow(pic, EDGE);
+    const spots = [
+      [pic.right + EDGE, midY], [pic.left - EDGE - w, midY], [midX, pic.top - EDGE - h], [midX, pic.bottom + EDGE],
+      [r.right + GAP, midY], [r.left - GAP - w, midY], [midX, r.top - GAP - h], [midX, r.bottom + GAP],
+    ].map(([x, y]) => {
       const cx = Math.max(EDGE, Math.min(innerWidth - EDGE - w, x));
       const cy = Math.max(EDGE, Math.min(innerHeight - EDGE - h, y));
       const box = { left: cx, top: cy, right: cx + w, bottom: cy + h };
-      // Never on the pills (kept 12 px clear of them), then as little of the picture as possible.
-      const pills = [...document.querySelectorAll('.pills .pill')].map((p) => p.getBoundingClientRect())
-        .map((p) => ({ left: p.left - 12, top: p.top - 12, right: p.right + 12, bottom: p.bottom + 12 }));
-      const onPills = pills.reduce((s, p) => s + overlap(box, p), 0);
-      return { x: cx, y: cy, cost: 50 * onPills + overlap(box, pic) + 4 * overlap(box, r) + Math.hypot(cx - x, cy - y) * h };
+      const onAvoid = avoid.reduce((s, p) => s + overlap(box, p), 0);
+      return { x: cx, y: cy, cost: 50 * onAvoid + 40 * overlap(box, grow(r, GAP)) + 2 * overlap(box, clearPic) + Math.hypot(cx - x, cy - y) * h * 0.2 };
     });
     const best = spots.reduce((a, b) => (b.cost < a.cost ? b : a));
     card.style.transform = `translate3d(${Math.round(best.x)}px, ${Math.round(best.y)}px, 0)`;

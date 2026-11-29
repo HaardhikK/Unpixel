@@ -1,22 +1,23 @@
-/* The sentence being spoken, in a white strip under its card. */
+/* The sentence being spoken, in a paper strip under its card (pencil edge from edge.js). */
 .captions {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 20;
   padding: .5rem 1rem .55rem;
-  border: 1px solid rgba(0, 0, 0, .06);
+  border: 1px solid var(--pencil-line);
   border-radius: var(--r-card);
   background: var(--sheet);
   color: var(--ink);
-  box-shadow: 0 2px 6px rgba(10, 14, 20, .12), 0 14px 30px -14px rgba(10, 14, 20, .45);
+  box-shadow: 0 2px 6px rgba(38, 28, 14, .12), 0 14px 30px -14px rgba(38, 28, 14, .45);
   pointer-events: none;
   opacity: 0;
   translate: 0 6px;
-  transition: opacity .3s var(--ease), translate .3s var(--ease);
+  transition: opacity .3s var(--ease), translate .3s var(--ease), border-color .15s ease;
   will-change: transform, opacity;
 }
 .captions.on { opacity: 1; translate: 0 0; }
+.captions.edged { border-color: transparent; }
 .captions.on.moving { opacity: 0; transition-duration: .18s; }
 
 .cap-view {

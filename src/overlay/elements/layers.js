@@ -1,4 +1,4 @@
-import { el, reducedMotion } from '../motion.js';
+import { el, grow, nextFrame, reducedMotion } from '../motion.js';
 import { opaqueBox } from '../drawing.js';
 import { sanitizeSvg } from './svg-clean.js';
 import { createApartSlider } from './apart-slider.js';
@@ -10,11 +10,9 @@ import { createApartSlider } from './apart-slider.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LEAVES = 'path, polygon, polyline, rect, circle, ellipse';
-// The glass's diameter in screen pixels: a share of the picture's size, within these bounds; the
-// wheel (or + and -) over it scales it by up to these factors.
+// The glass's diameter in screen pixels: a share of the picture's size, within these bounds.
 const LENS_MIN_PX = 150;
 const LENS_MAX_PX = 260;
-const SIZE_RANGE = [0.75, 1.5];
 // Inside this share of the lens radius the interior is fully clear; beyond it the edge fades out.
 const CLEAR = 0.8;
 const EDGE = [[CLEAR, 1], [0.87, 0.82], [0.93, 0.45], [0.97, 0.15], [1, 0]];
@@ -147,7 +145,12 @@ export async function addLayer(svg, name, data) {
   const g = node('g', { class: 'pic-layer', 'data-layer': name, display: 'none' });
   const inner = node('g');
   g.append(inner);
+  // Cleaned and placed in their own frames, never in the frame that is drawing the picture.
+  await nextFrame();
+  if (!svg.isConnected) { s.layers[name] = null; return; }
   const clean = data.svg ? sanitizeSvg(data.svg) : null;
+  await nextFrame();
+  if (!svg.isConnected) { s.layers[name] = null; return; }
   const parts = clean ? topLevel(clean) : [];
   for (const p of parts) {
     p.removeAttribute('id');
@@ -236,6 +239,7 @@ function hint(s) {
   else s.box.after(pill);
   // A page without the overlay's styles (the notebook) keeps the picture plain.
   if (getComputedStyle(pill).whiteSpace !== 'nowrap') return pill.remove();
+  if (!s.slider) grow(pill);
   s.pill = pill;
   requestAnimationFrame(() => pill.classList.add('on'));
 }
@@ -253,7 +257,8 @@ function firstUse() {
 // the same take-apart, which stays where it is let go.
 function controls(s) {
   if (!s.ready || s.slider || !s.layers.exploded?.g || !s.box?.parentElement) return;
-  s.slider = createApartSlider(s.box.parentElement, {
+  const figure = s.box.parentElement, before = figure.offsetHeight;
+  s.slider = createApartSlider(figure, {
     onInput(v) {
       const X = s.ex;
       X.goal = v;
@@ -266,6 +271,11 @@ function controls(s) {
   });
   s.slider.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
   if (s.pill) s.slider.root.prepend(s.pill);
+  // The picture's figure eases to its new height, so nothing under it jumps.
+  const after = figure.offsetHeight;
+  if (Math.abs(after - before) > 1 && !reducedMotion()) {
+    figure.animate([{ height: before + 'px', overflow: 'hidden' }, { height: after + 'px', overflow: 'hidden' }], { duration: 320, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+  }
 }
 
 // The drawing is complete (every part inked in, or it arrived whole and its beats are over): its
@@ -510,12 +520,6 @@ export function forgetLayers() {
   hovered = null;
 }
 
-function resize(s, factor) {
-  const L = s.lens;
-  L.sizeGoal = Math.max(SIZE_RANGE[0], Math.min(SIZE_RANGE[1], L.sizeGoal * factor));
-  run(s);
-}
-
 const pictureAt = (target) => {
   const box = target?.closest?.('.pic-box');
   const svg = box?.querySelector(':scope > .pic-svg');
@@ -525,6 +529,9 @@ const pictureAt = (target) => {
 
 export function watchLayers() {
   addEventListener('pointermove', (e) => {
+    // Shift is read from the pointer itself: a key-up the click-through window never received (after
+    // a Ctrl+Shift hotkey) must not leave the glass open over the whole picture.
+    shift = e.shiftKey;
     const s = pictureAt(e.target);
     if (!s) { if (hovered) leave(hovered); return; }
     enter(s, e);
@@ -533,14 +540,9 @@ export function watchLayers() {
 
   // A touchpad pinch reaches the page as a wheel with Ctrl held. Spreading takes the picture apart
   // (or, with only an interior, widens the lens); it settles fully open or closed once the fingers stop.
+  // A plain wheel (a touchpad scroll) leaves the glass alone.
   addEventListener('wheel', (e) => {
-    if (!e.ctrlKey) {
-      // A plain wheel over an open glass makes it larger or smaller.
-      const s = pictureAt(e.target);
-      if (!s || !s.layers.interior?.g || s.lens.o < 0.5) return;
-      e.preventDefault();
-      return resize(s, Math.exp(-Math.max(-MAX_DELTA, Math.min(MAX_DELTA, e.deltaY)) * 0.004));
-    }
+    if (!e.ctrlKey) return;
     const s = pictureAt(e.target);
     if (!s) return;
     e.preventDefault();
@@ -568,10 +570,6 @@ export function watchLayers() {
     run(s);
   }, { passive: false });
 
-  addEventListener('keydown', (e) => {
-    const k = { '+': 1.12, '=': 1.12, '-': 1 / 1.12 }[e.key];
-    if (k && hovered?.layers.interior?.g && hovered.lens.o > 0.5) resize(hovered, k);
-  });
   const onShift = (e) => {
     if (e.key !== 'Shift' || shift === (e.type === 'keydown')) return;
     shift = e.type === 'keydown';

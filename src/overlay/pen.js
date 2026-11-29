@@ -163,6 +163,8 @@ export function createPen(root, { onOpen = null } = {}) {
       root.dataset.mode = next;
     },
     setCursor(x, y) { cursor = { x, y }; },
+    // The press animation on its own (main announces the notebook); skipped if a click just pressed it.
+    press() { if (performance.now() - pressedAt > 600) pressed(); },
     // Whether the desktop behind its resting spot is dark (from main).
     setBackdrop(isDark) { dark = !!isDark; },
     // Voice level 0..1 while listening: the eyes open wider with it.

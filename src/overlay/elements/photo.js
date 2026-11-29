@@ -1,4 +1,5 @@
 import { EASE_OUT, el, reducedMotion, whenDone } from '../motion.js';
+import { edge, pill } from './edge.js';
 import { createPlaceholder } from './placeholder.js';
 import { typeText } from './text.js';
 
@@ -17,6 +18,9 @@ export function createPhoto({ caption, width, pen, stacked = false }) {
   const title = el('figcaption', 'ph-caption');
   root.append(frame, title);
   root.style.width = width + 'px';
+  // The pencil edge shows only on a stack's sheets (CSS); the caption is a pencil pill.
+  edge(frame, { r: 12, key: `photo:${caption}`, inset: 1.5 });
+  pill(title, `caption:${caption}`, 1.2);
 
   let holder = null;
   let jobs = [];

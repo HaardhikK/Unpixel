@@ -126,6 +126,8 @@ export function createStage(root, { pen, onMoved = null }) {
   }
 
   const bareWidth = ({ W, r }) => Math.round(Math.min(W * 0.46, W / 2 - r * 6));
+  // A card holding a figure may be a little wider than a text card, still short of the status pill.
+  const figureCap = (M) => Math.max(M.main, bareWidth(M) - M.m);
 
   function layout() {
     const M = metrics();
@@ -138,7 +140,7 @@ export function createStage(root, { pen, onMoved = null }) {
     columns.forEach((list, j) => {
       // A frameless model (a draw-only answer) may stand larger than a card.
       // A card holding an upright figure is as wide as the figure (and its title) needs.
-      const own = list[0].wants ? Math.max(r * 24, Math.min(j === 0 ? main : side, list[0].wants + M.pad)) : 0;
+      const own = list[0].wants ? Math.max(r * 24, Math.min(j === 0 ? figureCap(M) : side, list[0].wants + M.pad)) : 0;
       const w = list[0].bare ? bareWidth(M) : own || (j === 0 ? main : side);
       let y = top;
       for (const c of list) {
@@ -146,8 +148,9 @@ export function createStage(root, { pen, onMoved = null }) {
         c.tx = x; c.ty = y;
         y += c.th + GAP;
       }
-      // The bottom band stays free for Clear and the follow-ups.
-      let overflow = y - GAP - (H - m - r * 5.2);
+      // The bottom band stays free for Clear and the follow-ups, except under a figure's card, which
+      // may stand the screen's full height (the pills then find room beside it).
+      let overflow = y - GAP - (H - m - (list.some((c) => c.wants) ? 0 : r * 5.2));
       for (const c of [...list].reverse()) {
         if (overflow <= 1) break;
         const before = c.th;
@@ -303,14 +306,17 @@ export function createStage(root, { pen, onMoved = null }) {
         width,
         maxHeight: Math.round(Math.min(width * 0.52, H * (first ? 0.34 : 0.27))),
         tallHeight: Math.round(H * (first ? 0.5 : 0.4)),
-        // An upright figure the answer explains (a model's architecture) stands taller still.
-        // As tall as the screen allows under the card's title, above the band kept for the pills.
-        figureHeight: Math.round(first ? Math.min(H * 0.78, H - M.m * 2 - M.r * 5.2 - M.r * 8) : H * 0.5),
+        // A figure the answer explains (a model's architecture) stands as tall as the screen allows
+        // under the card's title and above its step buttons (the pills find room beside it), and its
+        // card may widen to about 46% of the screen.
+        // (Title strip, padding, a two-line title and the step buttons take about 10.8 rem.)
+        figureHeight: Math.round(first ? Math.min(H * 0.84, H - M.m * 2 - M.r * 10.8) : H * 0.5),
+        figureWidth: Math.round((first ? figureCap(M) : side) - pad),
       };
     },
     // Everything on the stage, as screen rectangles (for placing the pills clear of it).
     get rects() {
-      return [...cards.map((c) => ({ x: c.tx, y: c.ty, w: c.tw, h: c.th })), ...photos.map((p) => ({ x: p.tx, y: p.ty, w: p.photo.root.offsetWidth, h: p.th }))];
+      return [...cards.map((c) => ({ x: c.tx, y: c.ty, w: c.tw, h: c.th, card: true })), ...photos.map((p) => ({ x: p.tx, y: p.ty, w: p.photo.root.offsetWidth, h: p.th }))];
     },
     addPhoto({ caption }) {
       if (photos.length >= MAX_PHOTOS) return null;
