@@ -24,6 +24,8 @@ globalThis.setTimeout = (fn, ms = 0, ...args) => { const id = ++seq; queue.push(
 globalThis.clearTimeout = (id) => { const i = queue.findIndex((e) => e.id === id); if (i >= 0) queue.splice(i, 1); };
 globalThis.requestAnimationFrame = (fn) => setTimeout(() => fn(now), 16 - (now % 16) || 16);
 globalThis.cancelAnimationFrame = clearTimeout;
+// Overlay modules read the reduced-motion setting when they load.
+globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 Object.defineProperty(globalThis, 'performance', { value: { now: () => now }, configurable: true });
 const EPOCH = 1_800_000_000_000;
 Date.now = () => EPOCH + Math.round(now);

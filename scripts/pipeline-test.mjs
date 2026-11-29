@@ -432,6 +432,89 @@ const VIDEO = { fileData: { fileUri: 'https://www.youtube.com/watch?v=abcdefghij
   console.log('ok   unsafe asset and card ids refused');
 }
 
+// link beats: an arrow from a part or point already on screen to a picture already shown, at most two.
+{
+  const { createScriptCheck, SCRIPT_SCHEMA } = await import('../src/main/pipeline/script.mjs');
+  assert.ok(SCRIPT_SCHEMA.properties.beats.items.properties.show.anyOf.some((v) => v.properties?.type?.enum?.[0] === 'link'), 'link is in the schema');
+  const check = createScriptCheck();
+  check.head({ topic: 'jet engine', cards: [{ id: 'c1', label: 'jet engine' }], assets: [
+    { id: 'a1', request: 'cutaway of a turbofan jet engine, side view', labels: true, photo: false, kind: 'drawing', screen: false },
+    { id: 'a2', request: 'jet engine fan blades, front close-up', labels: false, photo: true, kind: 'drawing', screen: false },
+    { id: 'a3', request: 'jet engine turbine wheel, front view', labels: false, photo: true, kind: 'drawing', screen: false },
+    { id: 'a4', request: 'jet engine combustion chamber, side view', labels: false, photo: true, kind: 'drawing', screen: false },
+  ] });
+  const say = (s, show) => check.beat({ say: s, show });
+  const link = (from, to) => ({ type: 'link', from, to: { asset: to } });
+  say('A jet engine pushes air backwards very fast.', { type: 'title', card: 'c1', text: 'Jet engine' });
+  say('Here is a turbofan, cut open.', { type: 'picture', card: 'c1', asset: 'a1' });
+  say('Hot gas spins a turbine, which turns the fan.', { type: 'point', card: 'c1', head: 'Turbine spins the fan' });
+  say('These are the fan blades.', { type: 'photo', asset: 'a2', caption: 'fan blades' });
+  const kept = say('That fan, up close.', link({ asset: 'a1', match: 'the big front fan at the very front of it' }, 'a2'));
+  assert.deepEqual(kept.show, { type: 'link', from: { asset: 'a1', match: 'the big front fan at the' }, to: { asset: 'a2' } }, 'valid link kept, match capped at 6 words');
+  const noSource = say('This one belongs there too.', link({ asset: 'a9' }, 'a2'));
+  assert.ok(noSource && noSource.say && noSource.show === null, 'link from a missing asset: sentence kept, visual dropped');
+  const early = say('And the turbine wheel, coming next.', link({ asset: 'a1', match: 'turbine' }, 'a3'));
+  assert.equal(early.show, null, 'link before its target picture is shown is dropped');
+  say('This is the turbine wheel.', { type: 'photo', asset: 'a3', caption: 'turbine wheel' });
+  const fromCard = say('That turbine, the one spinning the fan.', link({ card: 'c1', match: 'turbine spins' }, 'a3'));
+  assert.deepEqual(fromCard.show.from, { card: 'c1', match: 'Turbine spins the fan' }, 'a card link names the real point');
+  say('Fuel burns in the combustion chamber.', { type: 'photo', asset: 'a4', caption: 'combustion chamber' });
+  const third = say('That chamber, up close.', link({ asset: 'a1', match: 'combustion chamber' }, 'a4'));
+  assert.ok(third.say && third.show === null, 'a third link loses its visual, keeps its sentence');
+  const odd = say('Something unusual.', { type: 'sparkle', asset: 'a1' });
+  assert.ok(odd.say && odd.show === null, 'an unknown beat type is dropped safely');
+  check.setParts('a1', ['fan', 'compressor', 'combustion chamber', 'turbine', 'nozzle']);
+  assert.deepEqual(kept.show.from, { asset: 'a1' }, 'once part names are known, a match naming no part is removed');
+  console.log('ok   link beats: kept, missing endpoint, before target, card point, third dropped, unknown type');
+}
+{
+  const { createScriptCheck } = await import('../src/main/pipeline/script.mjs');
+  const check = createScriptCheck();
+  check.head({ topic: 'rocket', cards: [{ id: 'c1', label: 'rocket' }], assets: [
+    { id: 'a1', request: 'a two-stage orbital rocket, full side view', labels: true, photo: false, kind: 'drawing', screen: false },
+    { id: 'a2', request: 'rocket engine nozzle, side view', labels: false, photo: true, kind: 'drawing', screen: false },
+  ] });
+  check.beat({ say: 'Rockets.', show: { type: 'title', card: 'c1', text: 'Rockets' } });
+  check.beat({ say: 'The rocket.', show: { type: 'picture', card: 'c1', asset: 'a1' } });
+  check.setParts('a1', ['first stage engines', 'interstage', 'payload fairing']);
+  check.beat({ say: 'The engines.', show: { type: 'reveal', asset: 'a1', match: 'engines' } });
+  check.beat({ say: 'The nozzle.', show: { type: 'photo', asset: 'a2', caption: 'nozzle' } });
+  const bad = [
+    check.beat({ say: 'From nowhere.', show: { type: 'link', from: {}, to: { asset: 'a2' } } }),
+    check.beat({ say: 'Odd id.', show: { type: 'link', from: { asset: '../a1' }, to: { asset: 'a2' } } }),
+    check.beat({ say: 'To itself.', show: { type: 'link', from: { asset: 'a2' }, to: { asset: 'a2' } } }),
+    check.beat({ say: 'No target.', show: { type: 'link', from: { asset: 'a1' } } }),
+  ];
+  assert.ok(bad.every((b) => b.say && b.show === null), 'links with no source, an unsafe id, a self-link or no target lose their visual');
+  const mapped = check.beat({ say: 'Those engines, up close.', show: { type: 'link', from: { asset: 'a1', match: 'engines' }, to: { asset: 'a2' } } });
+  assert.equal(mapped.show.from.match, 'first stage engines', 'a known part name is used');
+  check.markFailed('a2');
+  assert.equal(check.beats.at(-1).show, null, 'a link to a picture that failed is dropped');
+  console.log('ok   link beats: bad endpoints, part names, failed target');
+}
+// Streamed through answer(): a link written before its photo is dropped, one after it is kept with a real part name.
+{
+  const linkPlan = () => {
+    const p = ROCKET_PLAN();
+    p.assets.push({ id: 'a2', request: 'rocket engine nozzle, side view', labels: false, photo: true, kind: 'drawing', screen: false });
+    p.beats.splice(7, 0,
+      { say: 'Next you will see the nozzle up close.', show: { type: 'link', from: { asset: 'a1', match: 'engines' }, to: { asset: 'a2' } } },
+      { say: 'The nozzle shapes the exhaust into a fast jet.', show: { type: 'photo', asset: 'a2', caption: 'nozzle' } },
+      { say: 'Those engines, seen up close.', show: { type: 'link', from: { asset: 'a1', match: 'engines' }, to: { asset: 'a2' } } });
+    return p;
+  };
+  scenario({ physical: true, parts: ROCKET_PARTS, plan: linkPlan });
+  const { events } = await run({ text: 'explain how a rocket works' });
+  const beats = allBeats(events);
+  const early = beats.find((b) => b.say.startsWith('Next you will see'));
+  const links = beats.filter((b) => b.show?.type === 'link');
+  assert.ok(early && early.show === null, 'the early link is spoken without its arrow');
+  assert.equal(links.length, 1, 'one link kept');
+  assert.ok(beats.indexOf(links[0]) > beats.findIndex((b) => b.show?.type === 'photo'), 'the link comes after its photo');
+  assert.ok(ROCKET_PARTS.includes(links[0].show.from.match), `link names a real part: ${links[0].show.from.match}`);
+  console.log('ok   link beats streamed: early one dropped, later one kept with a real part name');
+}
+
 // research does not wait for a slow identify (it runs alongside, with identify's subject only if quick).
 {
   const log = scenario({ physical: true, parts: ROCKET_PARTS, plan: ROCKET_PLAN, screen: 0.9, identifyMs: 2500 });

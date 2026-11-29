@@ -58,6 +58,22 @@ export const SCRIPT_SCHEMA = {
               show('photo', { asset: str('asset id'), caption: str('1 to 4 words') }),
               show('focus', { asset: str('asset id of a chart'), match: str('an item name from the request of that chart') }),
               show('flow', { asset: str('asset id of a chart') }),
+              {
+                type: 'object',
+                properties: {
+                  type: { type: 'string', enum: ['link'] },
+                  from: {
+                    type: 'object',
+                    properties: {
+                      card: str('card id'),
+                      asset: str('asset id'),
+                      match: str('up to 6 words naming a part or item in that asset, or a point on that card'),
+                    },
+                  },
+                  to: { type: 'object', properties: { asset: str('asset id of the later picture') }, required: ['asset'] },
+                },
+                required: ['type', 'from', 'to'],
+              },
             ],
           },
         },
@@ -143,6 +159,7 @@ SHOWING
   "focus" { asset, match }: the camera moves to that item while the sentence explains it; match is an item name from the request. Use it for the two or three key ideas after the items are built.
   "flow" { asset }: a signal flows through the whole diagram along its arrows; use it once, on the sentence that tells how data or events move from start to end.
 - The usual shape over a hero diagram: title, picture (its first item), one reveal per item in order with one sentence each, flow, two or three focus beats on the key ideas, a closing sentence. Up to 12 beats; keep each sentence short.
+- "link" { from: { card?, asset?, match? }, to: { asset } }: a hand-drawn arrow says "this part or point belongs with that picture". Use it only when a later picture (a photo card or a second picture) shows a specific part or item that an earlier drawing, diagram or card point already introduced: from names that earlier asset (or card) and, in match, the part, item or point in a few words; to names the later picture. Put the link beat on the beat right after the one that shows the target picture, and let its sentence say the connection ("that fan, up close"). At most 2 per answer, never as decoration.
 
 FOLLOW-UPS AND SOURCES
 - "followups": three short, specific questions (under 10 words) the learner is likely to want next, each opening a new angle, none repeating the answer.
@@ -209,6 +226,9 @@ const MAX_PHOTOS = 3;
 const MAX_PICTURES = 4;
 // F13 sizes a chart's boxes for short names; longer wording runs out of its box.
 const MAX_ITEM_WORDS = 3;
+// Connector arrows from a part or point to the later picture that shows it.
+const MAX_LINKS = 2;
+const MAX_LINK_WORDS = 6;
 const BANNED_ANY = /\b(comparisons?|compare[sd]?|comparing|versus|vs\.?|side[- ]by[- ]side|venn|routes?|directions|journey|textbook|labell?ed diagram)\b/i;
 const BANNED_PICTURE = /\b(how|process(es)?|works?)\b/i;
 const KINDS = new Set(['drawing', 'diagram', 'chart', 'map']);
@@ -333,6 +353,15 @@ function normaliseShow(raw) {
   if (t === 'photo') return { type: t, asset: clean(raw.asset, 20), caption: clean(raw.caption, 50) };
   if (t === 'focus') return { type: t, asset: clean(raw.asset, 20), match: clean(raw.match, 80) };
   if (t === 'flow') return { type: t, asset: clean(raw.asset, 20) };
+  if (t === 'link') {
+    const f = raw.from && typeof raw.from === 'object' ? raw.from : {};
+    const from = {};
+    if (f.card) from.card = clean(f.card, 20);
+    if (f.asset) from.asset = clean(f.asset, 20);
+    const match = clean(f.match, 80).split(' ').slice(0, MAX_LINK_WORDS).join(' ');
+    if (match) from.match = match;
+    return { type: t, from, to: { asset: clean(raw.to?.asset, 20) } };
+  }
   return null;
 }
 
@@ -353,6 +382,10 @@ export function createScriptCheck({ passages = [], pointing = false } = {}) {
   const flowed = new Set();
   const parts = new Map();
   const cardWords = new Map();
+  // Cards on screen so far and the lines written on each (what a link may start from).
+  const shownCards = new Set();
+  const cardLines = new Map();
+  let links = 0;
   const beats = [];
   let topic = '';
   let id = '';
@@ -392,6 +425,7 @@ export function createScriptCheck({ passages = [], pointing = false } = {}) {
 
   function checkShow(s, say) {
     if (!s) return null;
+    if (s.type === 'link') return checkLink(s, say);
     if (s.card !== undefined && !cardIds.has(s.card)) {
       if (cards.length !== 1) return drop(say, `unknown card ${s.card}`);
       s.card = cards[0].id;
@@ -433,6 +467,39 @@ export function createScriptCheck({ passages = [], pointing = false } = {}) {
     return cardPoint(s, say);
   }
 
+  // A link joins something already on screen (a card, or a part of a picture) to a picture already shown.
+  function checkLink(s, say) {
+    const { from, to } = s;
+    if (!from.card && !from.asset) return drop(say, 'link from nothing');
+    if ([from.card, from.asset, to.asset].some((x) => x !== undefined && !SAFE_ID.test(x))) return drop(say, 'link with an unusable id');
+    if (from.card && !cardIds.has(from.card) && cards.length === 1) from.card = cards[0].id;
+    const target = assets.get(to.asset);
+    if (!target || !shown.has(target.id) || failed.has(target.id)) return drop(say, `link to ${to.asset} before it is shown`);
+    if (from.asset === to.asset) return drop(say, `link from ${to.asset} to itself`);
+    const source = from.asset ? assets.get(from.asset) : null;
+    if (from.asset && (!source || !shown.has(source.id) || failed.has(source.id))) return drop(say, `link from ${from.asset} before it is shown`);
+    if (from.card && !shownCards.has(from.card)) return drop(say, `link from card ${from.card} before it is shown`);
+    if (links >= MAX_LINKS) return drop(say, `more than ${MAX_LINKS} links`);
+    if (from.match) {
+      const named = linkMatch(from, source);
+      if (named) from.match = named;
+      else delete from.match;
+    }
+    links++;
+    return s;
+  }
+
+  // The real name a link's match points at: a part of the source picture (once its names are known; before that
+  // the words stay and setParts maps them), a chart item, or a point on the source card. Null when none fits.
+  function linkMatch(from, source) {
+    if (source) {
+      if (parts.has(source.id)) return nearestPart(parts.get(source.id), from.match);
+      if (source.kind === 'chart' || source.kind === 'diagram') return itemNamed(source, from.match) ? from.match : null;
+      return from.match;
+    }
+    return nearestPart(cardLines.get(from.card) ?? [], from.match);
+  }
+
   // A figure's reveal or focus names one of its parts: once F13's part names are known, the nearest one;
   // a beat naming no part loses its visual. Before they are known the beat passes as written.
   function toPart(s, say) {
@@ -447,6 +514,12 @@ export function createScriptCheck({ passages = [], pointing = false } = {}) {
   function setParts(id, names) {
     parts.set(id, names);
     for (const b of beats) {
+      if (b.show?.type === 'link' && b.show.from.asset === id && b.show.from.match) {
+        const best = nearestPart(names, b.show.from.match);
+        if (best) b.show.from.match = best;
+        else delete b.show.from.match;
+        continue;
+      }
       if (b.show?.asset !== id || (b.show.type !== 'reveal' && b.show.type !== 'focus')) continue;
       const best = nearestPart(names, b.show.match);
       if (best) b.show.match = best;
@@ -483,6 +556,10 @@ export function createScriptCheck({ passages = [], pointing = false } = {}) {
       show = { type: 'picture', card: cards[0]?.id, asset: main.id };
     }
     const b = { say, show: checkShow(show, say) };
+    if (b.show?.card) {
+      shownCards.add(b.show.card);
+      if (b.show.type === 'point' || b.show.type === 'tag') cardLines.set(b.show.card, [...(cardLines.get(b.show.card) ?? []), cardText(b.show)]);
+    }
     beats.push(b);
     return b;
   }
@@ -491,6 +568,15 @@ export function createScriptCheck({ passages = [], pointing = false } = {}) {
   function markFailed(id) {
     failed.add(id);
     for (const b of beats) {
+      if (b.show?.type === 'link') {
+        const { from, to } = b.show;
+        if (to.asset === id || (from.asset === id && !from.card)) b.show = null;
+        else if (from.asset === id) {
+          delete from.asset;
+          delete from.match;
+        }
+        continue;
+      }
       if (b.show?.asset !== id) continue;
       if (b.show.type === 'reveal') b.show = asPoint(b.show);
       else b.show = null;
