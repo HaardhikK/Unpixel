@@ -6,9 +6,9 @@ import { boxCenter, boxSize, unionBox } from './geom.js';
 // a quiet caption beside them. Returns the smallest box label size, in picture units.
 
 const SMALL = new Set(['a', 'an', 'and', 'of', 'over', 'the', 'to', 'in', 'on', 'for', 'with', 'by']);
-const LINE = 1.18;
+const LINE = 1.1;
 // Box labels may grow to this many times the base size (2% of the figure) when their box has room.
-const CEILING = 1.42;
+const CEILING = 1.85;
 
 const titleCase = (s) => s.split(/\s+/).map((w, i) => (i && SMALL.has(w) ? w
   : w.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('-'))).join(' ');
@@ -32,7 +32,7 @@ export function* labelFigure(svg, model, u) {
   svg.append(layer);
   const probe = make('text', 'flow-label', { 'font-size': 100 });
   layer.append(probe);
-  const family = getComputedStyle(probe).fontFamily;
+  const family = getComputedStyle(probe).fontFamily + getComputedStyle(probe).fontWeight;
   const width = (s) => {
     const key = family + '|' + s;
     if (!widths.has(key)) { probe.textContent = s; widths.set(key, probe.getComputedTextLength() / 100); }
@@ -42,15 +42,16 @@ export function* labelFigure(svg, model, u) {
   const middle = boxCenter(unionBox([content, ...model.groups.filter((g) => g.box).map((g) => g.box)]));
   const cap = 0.02 * Math.max(boxSize(content).w, boxSize(content).h);
 
-  const fit = (lines, inner) => Math.min(inner.w / Math.max(...lines.map(width)), inner.h / ((lines.length - 1) * LINE + 1));
-  const innerOf = (n) => { const s = boxSize(n.box); return { w: s.w * 0.86, h: s.h * 0.8 }; };
+  // A single line may stand taller in its box than a stack: its ink is only about 0.7 of its size.
+  const fit = (lines, inner) => Math.min(inner.w / Math.max(...lines.map(width)), (lines.length > 1 ? inner.h : inner.h * 1.12) / ((lines.length - 1) * LINE + 1));
+  const innerOf = (n) => { const s = boxSize(n.box); return { w: s.w * 0.92, h: s.h * 0.93 }; };
   const boxed = model.nodes.filter((n) => !n.round);
-  // Each box takes its largest size, on the fewest lines that come within 12% of it.
+  // Each box takes its largest size, on the fewest lines that come within 5% of it.
   const setting = new Map();
   for (const n of boxed) {
     const options = splits(titleCase(n.name).split(' ')).map((lines) => ({ lines, fs: 0.96 * fit(lines, innerOf(n)) }));
     const target = Math.min(CEILING * cap, Math.max(...options.map((o) => o.fs)));
-    const pick = options.filter((o) => o.fs >= 0.88 * target).sort((a, b) => a.lines.length - b.lines.length || b.fs - a.fs)[0];
+    const pick = options.filter((o) => o.fs >= 0.95 * target).sort((a, b) => a.lines.length - b.lines.length || b.fs - a.fs)[0];
     setting.set(n, { lines: pick.lines, fs: Math.min(target, pick.fs) });
     yield;
   }
@@ -83,13 +84,13 @@ export function* labelFigure(svg, model, u) {
         layer.append(g);
         n.glyphs.push(g);
       }
-      n.texts = /add|sum|plus/.test(n.name) ? [] : besides(n.box, words.length > 1 ? words : [words[0]], size * 0.92);
+      n.texts = /add|sum|plus/.test(n.name) ? [] : besides(n.box, words.length > 1 ? words : [words[0]], size);
       continue;
     }
     const { lines, fs } = setting.get(n);
     n.texts = block(lines, c.x, c.y, fs, 'flow-el flow-text flow-label');
   }
-  for (const g of model.groups) if (g.caption) g.texts = besides(g.box, [titleCase(g.caption)], size * 0.92);
+  for (const g of model.groups) if (g.caption) g.texts = besides(g.box, [titleCase(g.caption)], size);
   for (const e of model.edges) {
     if (!e.label || (e.from && e.to)) continue;
     const end = e.to ? e.track.start : e.track.end, other = e.to ? e.track.at(Math.min(e.track.length, 12 * u)) : e.track.at(e.track.length - 12 * u);
@@ -98,7 +99,7 @@ export function* labelFigure(svg, model, u) {
     const words = titleCase(e.label).split(' ');
     const lines = words.length > 1 && width(words.join(' ')) * size > 9 * size ? [words.slice(0, -1).join(' '), words.at(-1)] : [words.join(' ')];
     const h = (lines.length - 1) * LINE * size;
-    e.texts = block(lines, end.x + dx * k * 1.4, end.y + dy * (k * 1.4 + h / 2 + size * 0.4), size * 0.92, 'flow-el flow-text flow-caption');
+    e.texts = block(lines, end.x + dx * k * 1.4, end.y + dy * (k * 1.4 + h / 2 + size * 0.4), size, 'flow-el flow-text flow-caption');
   }
   probe.remove();
   for (const n of model.nodes) n.items = [{ el: n.body, role: 'outline' }, ...n.glyphs.map((el) => ({ el, role: 'line' })), ...n.texts.map((el) => ({ el, role: 'text' }))];

@@ -3,12 +3,14 @@ import { ease, EASE_SOFT } from './clock.js';
 // The camera is the viewBox. Moves zoom geometrically and pan in step with the zoom, so the point
 // being approached travels a straight, steady line across the screen. `home` is the whole picture;
 // `rest` is where the camera settles when nothing is focused (the whole, or a framed part of it).
-export function createCamera(svg, clock, reduced) {
+// `onView` hears every view the camera shows, frame by frame.
+export function createCamera(svg, clock, reduced, onView) {
   const read = () => { const b = svg.viewBox.baseVal; return { x: b.x, y: b.y, w: b.width, h: b.height }; };
   let home = read(), rest = home, view = home, cancel = null;
   const set = (v) => {
     view = v;
     svg.setAttribute('viewBox', [v.x, v.y, v.w, v.h].map((n) => n.toFixed(3)).join(' '));
+    onView?.(v);
   };
 
   // The view that centres `box`, filling about `fill` of the frame, within the zoom limits.
@@ -59,7 +61,7 @@ export function createCamera(svg, clock, reduced) {
     move, framing, around,
     jump(v) { cancel?.(); set(v); },
     // The whole picture was framed again (its text was laid out anew): it is the new home and rest.
-    rehome() { home = rest = view = read(); },
+    rehome() { home = rest = view = read(); onView?.(view); },
     get home() { return home; },
     get rest() { return rest; },
     set rest(v) { rest = v; },

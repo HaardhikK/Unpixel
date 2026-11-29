@@ -13,6 +13,7 @@ import { prime, wholeStep } from './prime.js';
 import { createSignal } from './signal.js';
 import { runSliced } from './slices.js';
 import { createView } from './view.js';
+import { createEdgeGuard } from './edge.js';
 
 const TONES = {
   accent: 'accent', ink: 'ink', quiet: 'quiet', line: 'line', outline: 'outline', axis: 'axis', grid: 'grid',
@@ -58,7 +59,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } 
   frameContent();
   const firstAspect = keepAspect && vb.width && vb.height ? vb.width / vb.height : 0;
 
-  let list = [], model = null, builder = null, camera = null, view = null, signal = null, text = null;
+  let list = [], model = null, builder = null, camera = null, view = null, signal = null, text = null, guard = null;
   let built = 0, buildRun = 0, alive = true, isReady = false, settleTimer = 0, resize = null;
   const queue = [];
   let markReady;
@@ -69,7 +70,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } 
     let b;
     try { b = svg.getBBox(); } catch { return; }
     if (!b.width && !b.height) return;
-    const pad = Math.max(b.width, b.height) * 0.04;
+    const pad = Math.max(b.width, b.height) * 0.025;
     let w = b.width + pad * 2, h = b.height + pad * 2;
     if (aspect) { if (w / h > aspect) h = w / aspect; else w = h * aspect; }
     const x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;
@@ -96,6 +97,8 @@ export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } 
 
   // Back to the drawing as it came, shown as one step.
   function degrade() {
+    guard?.destroy();
+    guard = null;
     text?.destroy();
     text = null;
     for (const n of svg.querySelectorAll('.flow-added')) if (n !== defs) n.remove();
@@ -132,7 +135,9 @@ export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } 
     const signalLayer = make('g', 'flow-signal flow-added');
     svg.append(signalLayer);
     builder = createBuilder({ svg, clock, reduced, u, defs, accent: tones.accent });
-    camera = createCamera(svg, clock, reduced);
+    guard = createEdgeGuard(svg, order.flatMap((s) => s.els.filter((el) => el.localName === 'text')));
+    camera = createCamera(svg, clock, reduced, (v) => guard.check(v));
+    guard.check(camera.view);
     view = createView({ svg, camera, minTextPx, textSize: () => blockText, boxes: () => labelBoxes });
     signal = createSignal({
       svg, clock, layer: signalLayer, model, u, reduced, beat: builder.beat,
@@ -170,7 +175,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } 
       text.layout(target);
       frameContent(firstAspect);
     }
-    if (camera) { camera.rehome(); blockText = text.size; }
+    if (camera) { guard.remeasure(); camera.rehome(); blockText = text.size; }
   }
 
   const ghostLevel = () => parseFloat(getComputedStyle(svg).getPropertyValue('--flow-ghost')) || 0;
@@ -300,6 +305,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } 
       clearTimeout(settleTimer);
       queue.length = 0;
       resize?.disconnect();
+      guard?.destroy();
       text?.destroy();
       signal?.destroy();
       clock.clear();

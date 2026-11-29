@@ -16,6 +16,8 @@
 /* Not yet introduced: a faint ghost of the shape (once ghost() has run), never any text. */
 .flow-svg .flow-pending { opacity: var(--flow-ghost) !important; }
 .flow-svg text.flow-pending { opacity: 0 !important; }
+/* A label the edge of the picture would cut waits, hidden, until it is wholly in view. */
+.flow-svg text.flow-edge-cut { opacity: 0 !important; }
 .flow-svg .flow-ghostcopy { opacity: var(--flow-ghost); pointer-events: none; }
 .flow-svg .flow-off { display: none; }
 
@@ -69,7 +71,7 @@
 .flow-svg .flow-fig-node { stroke: rgba(29, 31, 35, .2); stroke-width: var(--flow-w); stroke-linejoin: round; }
 .flow-svg .flow-label {
   font-family: var(--flow-label-font);
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: .005em;
   fill: var(--flow-ink);
 }
