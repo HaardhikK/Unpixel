@@ -11,6 +11,7 @@ import { watchNames } from './elements/names.js';
 import { watchPartCards } from './elements/part-card.js';
 import { createCaptions } from './elements/captions.js';
 import { createLinks } from './elements/links.js';
+import { watchHits } from './elements/hits.js';
 import { sound } from './sound.js';
 
 const AUDIO_WAIT_MS = 1500;
@@ -19,7 +20,7 @@ const { bridge, demo } = await getBridge();
 document.documentElement.classList.toggle('demo', demo);
 
 const pen = createPen(document.getElementById('pen'), { onOpen: () => bridge.send('open-notebook', {}) });
-const stage = createStage(document.getElementById('stage'), { pen, onMoved: () => pills.reflow(taken()) });
+const stage = createStage(document.getElementById('stage'), { pen, onMoved: () => pills.reflow() });
 const audio = createAudio();
 // Spoken progress lines while thinking play on their own queue, so the answer's clock never counts them.
 const voiceOver = createAudio();
@@ -27,8 +28,13 @@ const status = createStatus(document.getElementById('status'));
 const captions = createCaptions(document.body);
 const links = createLinks(document.getElementById('arrows'));
 pen.setHome(() => stage.homePoint());
-// Everything on screen the pills must keep clear of, the resting face included.
-const taken = () => [...stage.rects, pen.rect];
+// Everything on screen the pills must keep clear of.
+const box = (n) => {
+  const r = n && n.getBoundingClientRect();
+  return r && r.width && parseFloat(getComputedStyle(n).opacity) > 0.05 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+};
+// (The face is kept clear of at its resting spot by the pills themselves: here it may still be gliding home.)
+const taken = () => [...stage.rects, box(document.querySelector('#status .status')), box(document.querySelector('.captions.on'))].filter(Boolean);
 
 let state = 'idle';
 let micSession;
@@ -40,6 +46,7 @@ let pillsLater = 0;
 let early = { beats: new Map(), audioEnded: false };
 
 const pills = createPills(document.getElementById('pills'), {
+  taken,
   onAsk: (text) => ask(text),
   onClear: () => {
     bridge.send('clear', {});
@@ -59,11 +66,15 @@ let interactive = false;
 let hovering = false;
 watchNames();
 watchLayers();
+watchHits(bridge);
 // The current answer's subject and spoken lines, for notes on a clicked part.
 let lesson = { subject: '', says: [] };
 const partCards = watchPartCards({ bridge, lesson: () => lesson, onAsk: (text) => ask(text), onChange: () => recheckHover() });
 
+// While a card is held the window keeps the pointer, wherever it goes.
+const held = () => ['dragging', 'holding'].some((c) => document.documentElement.classList.contains(c));
 function setInteractive(on) {
+  on = on || held();
   if (on === interactive) return;
   interactive = on;
   bridge.send('interactive', { on });
@@ -148,7 +159,7 @@ function setState(next, recording) {
     early = { beats: new Map(), audioEnded: false };
     clearAll();
   }
-  if (next === 'listening' || next === 'thinking' || next === 'speaking') pills.show([], taken());
+  if (next === 'listening' || next === 'thinking' || next === 'speaking') pills.show([]);
 }
 
 function interrupt() {
@@ -157,7 +168,7 @@ function interrupt() {
   stopPlayback();
   bridge.send('interrupt', {});
   setState('idle');
-  if (!stage.empty) pills.show([], taken());
+  if (!stage.empty) pills.show([]);
 }
 
 // Speech that started before the script arrived keeps playing; only the previous answer is stopped.
@@ -174,7 +185,7 @@ function startScript(script) {
     onEnd: (followups) => {
       if (!player || !player.usingAudio) setState('idle');
       // After the captions have faded (they linger 0.7 s), so the two never overlap.
-      pillsLater = setTimeout(() => pills.show(followups, taken()), 1000);
+      pillsLater = setTimeout(() => { captions.reset(); pills.show(followups); }, 1000);
     },
     onSpeechDone: () => bridge.send('speech-done', {}),
     captions,
@@ -290,6 +301,8 @@ if (demo) {
 }
 
 addEventListener('pointermove', (e) => pen.setCursor(e.clientX, e.clientY));
+addEventListener('pointerup', () => setTimeout(recheckHover, 0));
+addEventListener('blur', () => setTimeout(recheckHover, 0));
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !typing.isOpen) interrupt();
   else if (demo && e.key === '/' && !typing.isOpen) { e.preventDefault(); typing.open(); }

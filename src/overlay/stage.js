@@ -45,12 +45,15 @@ export function createStage(root, { pen, onMoved = null }) {
   }
 
   // Cards and photos can be picked up and moved; they then keep that place for the rest of the answer.
+  let lifted = 30;
   function movable(it, node, { handle = null, parts = false } = {}) {
     let from = null;
     makeDraggable(node, {
       handle,
       parts,
       onStart() {
+        // What was picked up comes to the front.
+        node.style.zIndex = String(++lifted);
         from = it.stacked ? { ...stackPin } : { x: it.tx, y: it.ty };
       },
       onMove(dx, dy) {
@@ -317,7 +320,7 @@ export function createStage(root, { pen, onMoved = null }) {
     },
     // Everything on the stage, as screen rectangles (for placing the pills clear of it).
     get rects() {
-      return [...cards.map((c) => ({ x: c.tx, y: c.ty, w: c.tw, h: c.th, card: true })), ...photos.map((p) => ({ x: p.tx, y: p.ty, w: p.photo.root.offsetWidth, h: p.th }))];
+      return [...cards.map((c) => ({ x: c.tx, y: c.ty, w: c.tw, h: c.th, card: true })), ...photos.filter((p) => p.shown !== false).map((p) => ({ x: p.tx, y: p.ty, w: p.photo.root.offsetWidth, h: p.th, photo: true }))];
     },
     addPhoto({ caption }) {
       if (photos.length >= MAX_PHOTOS) return null;
@@ -366,7 +369,7 @@ export function createStage(root, { pen, onMoved = null }) {
       order = [];
       stackPin = { x: 0, y: 0 };
       // A drag cut short by Clear leaves no grabbing cursor behind.
-      document.documentElement.classList.remove('dragging');
+      document.documentElement.classList.remove('dragging', 'holding');
       planned = { cards: 1, photos: 0 };
       return Promise.all(leaving.map((node, i) => (immediate ? node.remove() : leave(node, i))));
     },

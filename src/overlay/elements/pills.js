@@ -8,38 +8,55 @@ const EDGE_PX = 24;
 
 const hits = (a, b) => a.x < b.x + b.w + CLEAR_PX && b.x < a.x + a.w + CLEAR_PX && a.y < b.y + b.h + CLEAR_PX && b.y < a.y + a.h + CLEAR_PX;
 
-// Once an answer is done: a small "× Clear" and three follow-up questions, in a clear band at the top
-// centre, or under the lowest card when that band is taken. They stay until Clear or the next question.
-export function createPills(root, { onAsk, onClear }) {
-  const clearRow = el('div', 'pill-row');
-  const askRow = el('div', 'pill-row');
-  root.append(clearRow, askRow);
+// Once an answer is done: "× Clear" and up to three follow-up questions in one flowing row, never on
+// anything else: under the lowest card (wrapping to at most three rows), else as a column right of the
+// cards and photos, else one size smaller with only two questions. `taken()` gives every screen
+// rectangle to keep clear of (cards, photos, the face, the status pill), read afresh at each placing.
+export function createPills(root, { onAsk, onClear, taken = () => [] }) {
+  const row = el('div', 'pill-row');
+  root.append(row);
+  root.classList.add('below');
 
   const leave = (node) => whenDone(node.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-2px)' }], { duration: 240, easing: 'ease-out', fill: 'forwards' }), () => node.remove());
 
-  // `rects` are the screen rectangles of everything on the stage. Tried in turn: the band at the top
-  // centre, under the lowest card, the bottom band the stage keeps free; the first that touches
-  // nothing wins.
-  function place(rects) {
-    root.classList.remove('below');
-    Object.assign(root.style, { left: '', top: '' });
-    const r = root.getBoundingClientRect();
-    const fits = (x, y) => !rects.some((o) => hits({ x, y, w: r.width, h: r.height }, o));
-    if (fits(r.left, r.top)) return;
-    // Lined up under a card (the lowest one first), never under a lone photo; 24 px off the screen's edges.
-    const cardsFirst = rects.filter((o) => o.card).sort((a, b) => b.y + b.h - (a.y + a.h));
-    const lowest = rects.reduce((a, o) => (o.y + o.h > a.y + a.h ? o : a), rects[0]);
-    const clampX = (x) => Math.max(EDGE_PX, Math.min(innerWidth - r.width - EDGE_PX, x));
-    const spots = [
-      ...cardsFirst.map((c) => ({ x: clampX(c.x), y: c.y + c.h + CLEAR_PX })),
-      { x: clampX(lowest.x), y: lowest.y + lowest.h + CLEAR_PX },
-      { x: clampX(rects[0].x), y: innerHeight - r.height - EDGE_PX },
-      { x: innerWidth - r.width - EDGE_PX, y: innerHeight - r.height - EDGE_PX },
-    ].filter((p) => p.y + r.height <= innerHeight - 4);
-    const spot = spots.find((p) => fits(p.x, p.y)) || spots[0];
-    if (!spot) return;
-    root.classList.add('below');
-    Object.assign(root.style, { left: spot.x + 'px', top: spot.y + 'px' });
+  function place() {
+    const rects = taken().filter((o) => o && o.w > 0 && o.h > 0);
+    const W = innerWidth, H = innerHeight;
+    // The face's resting spot at the top centre is never a place for a pill, wherever the face is now.
+    rects.push({ x: W / 2 - 22, y: 0, w: 44, h: 52 });
+    const things = rects.filter((o) => o.card || o.photo);
+    const cards = things.filter((o) => o.card).sort((a, b) => b.y + b.h - (a.y + a.h));
+    const asks = [...row.querySelectorAll('.ask')];
+    const tryAt = (x, y, maxW, column) => {
+      if (maxW < 80) return false;
+      root.classList.toggle('column', column);
+      Object.assign(root.style, { left: x + 'px', top: y + 'px', maxWidth: maxW + 'px' });
+      const r = root.getBoundingClientRect();
+      const rowsOk = column || r.height <= 3 * (row.firstElementChild?.offsetHeight || 30) + 2 * 10;
+      const box = { x: r.left, y: r.top, w: r.width, h: r.height };
+      return rowsOk && r.right <= W - 4 && r.bottom <= H - 4 && !rects.some((o) => hits(box, o));
+    };
+    const attempt = () => {
+      for (const c of cards) {
+        const x = Math.max(EDGE_PX, c.x), y = Math.ceil(c.y + c.h) + CLEAR_PX + 1;
+        for (const w of [W - x - EDGE_PX, c.w]) if (tryAt(x, y, w, false)) return true;
+      }
+      const right = Math.ceil(Math.max(...things.map((o) => o.x + o.w), 0)) + CLEAR_PX + 1;
+      const top = Math.max(EDGE_PX, Math.min(...things.map((o) => o.y), H));
+      if (things.length && tryAt(right, top, W - right - EDGE_PX, true)) return true;
+      if (!things.length && tryAt(EDGE_PX, H - 200, W - 2 * EDGE_PX, false)) return true;
+      return false;
+    };
+    root.classList.remove('small');
+    asks.forEach((b) => { b.hidden = false; });
+    if (attempt()) return;
+    root.classList.add('small');
+    if (asks[2]) asks[2].hidden = true;
+    if (attempt()) return;
+    // Nowhere clear at all (the screen is full): only Clear, in the first clear spot under a card.
+    asks.forEach((b) => { b.hidden = true; });
+    if (attempt()) return;
+    tryAt(EDGE_PX, H - EDGE_PX - 40, W - 2 * EDGE_PX, false);
   }
 
   // Clear and the follow-ups never share the top centre with the status pill: while it shows
@@ -64,17 +81,16 @@ export function createPills(root, { onAsk, onClear }) {
   function hide() {
     waiting = null;
     clearTimeout(later);
-    [...clearRow.children, ...askRow.children].forEach(leave);
+    [...row.children].forEach(leave);
   }
 
-  function render(followups, rects) {
-    clearRow.replaceChildren();
-    askRow.replaceChildren();
+  function render(followups) {
+    row.replaceChildren();
     const clear = el('button', 'pill hit clear');
     clear.type = 'button';
     clear.append(el('span', 'pill-x', '×'), el('span', 'pill-text', 'Clear'));
     clear.addEventListener('click', () => onClear());
-    clearRow.append(clear);
+    row.append(clear);
     followups.slice(0, 3).forEach((text) => {
       const b = el('button', 'pill hit ask');
       b.type = 'button';
@@ -82,26 +98,26 @@ export function createPills(root, { onAsk, onClear }) {
       icon.innerHTML = BUBBLE;
       b.append(icon, el('span', 'pill-text', text));
       b.addEventListener('click', () => onAsk(text));
-      askRow.append(b);
+      row.append(b);
     });
-    const all = [clear, ...askRow.children];
+    const all = [...row.children];
     all.forEach((b, i) => pill(b, i ? b.textContent : 'clear'));
     all.forEach((b) => { b.style.opacity = '0'; });
-    place(rects);
+    place();
     all.forEach((b, i) => settle(b, { delay: i * 90, dy: 6, duration: 240 }));
   }
 
   return {
-    show(followups = [], rects = []) {
+    show(followups = []) {
       if (!busy()) {
         waiting = null;
-        return render(followups, rects);
+        return render(followups);
       }
       hide();
-      if (followups.length) waiting = [followups, rects];
+      if (followups.length) waiting = [followups];
     },
     hide,
     // Something on the stage was moved: find the pills a clear place again.
-    reflow(rects = []) { if (clearRow.children.length || askRow.children.length) place(rects); },
+    reflow() { if (row.querySelector('.pill:not(.gone)')) place(); },
   };
 }

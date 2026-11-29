@@ -16,6 +16,12 @@ const TOP_SPEED = 0.9;
 const MAX_STEP_PX = 20;
 const IDLE_MS = 2000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Where the face waits by a card: fully outside its top-right corner (8 px clear), else just above it.
+export function outsideCorner(r) {
+  const x = r.right + 8 + SIZE / 2;
+  if (x <= innerWidth - SIZE / 2 - 4) return { x, y: r.top + SIZE / 2 };
+  return { x: r.right - SIZE / 2, y: Math.max(SIZE / 2 + 2, r.top - 8 - SIZE / 2) };
+}
 
 // The companion: a small dark rounded face with two cream eyes. Idle, it rests at the top centre and
 // only its eyes follow the cursor. Listening and thinking, it sits at the left end of the status pill
@@ -71,7 +77,7 @@ export function createPen(root, { onOpen = null } = {}) {
     const cards = [...document.querySelectorAll('#stage .card:not(.bare)')].map((n) => n.getBoundingClientRect()).filter((r) => r.width);
     if (!cards.length) return null;
     const near = cards.reduce((a, r) => (Math.hypot(r.right - pos.x, r.top - pos.y) < Math.hypot(a.right - pos.x, a.top - pos.y) ? r : a));
-    return { x: near.right - SIZE / 2 - 6, y: near.top + SIZE / 2 + 2 };
+    return outsideCorner(near);
   }
   function aside(now, at) {
     checkAt = now + 250;
@@ -116,6 +122,14 @@ export function createPen(root, { onOpen = null } = {}) {
     return { at: top, see: cursor, size: 1 };
   }
 
+  const onControl = () => {
+    const me = root.getBoundingClientRect();
+    return [...document.querySelectorAll('.pills .pill, .typing .hit, .part-card.on')].some((n) => {
+      const r = n.getBoundingClientRect();
+      return r.width && me.left < r.right + 6 && me.right > r.left - 6 && me.top < r.bottom + 6 && me.bottom > r.top - 6;
+    });
+  };
+
   function frame(now) {
     const dt = Math.min(1 / 30, (now - last) / 1000);
     last = now;
@@ -148,10 +162,10 @@ export function createPen(root, { onOpen = null } = {}) {
     }
     // Never more than about 20 px in one frame (scaled for a late frame), however far it has to go.
     const step = Math.hypot(pos.x - was, pos.y - wasY), most = MAX_STEP_PX * Math.max(1, dt * 60);
-    if (step > most && !(mode === 'listening' || mode === 'thinking') && !quick) {
+    // (A glide is already paced by its length; capping it too restarted it every frame, a stutter.)
+    if (step > most && !glide && !(mode === 'listening' || mode === 'thinking') && !quick) {
       pos.x = was + ((pos.x - was) * most) / step;
       pos.y = wasY + ((pos.y - wasY) * most) / step;
-      if (glide) glide = { fx: pos.x, fy: pos.y, t0: now, ms: clamp((Math.PI / 2) * Math.hypot(at.x - pos.x, at.y - pos.y) / TOP_SPEED, 200, 1400) };
     }
     lastGoal = at;
     if (mode === 'speaking' && !glide && !follower && now > checkAt) aside(now, at);    const speed = dt ? (pos.x - was) / dt : 0;
@@ -183,7 +197,8 @@ export function createPen(root, { onOpen = null } = {}) {
     root.style.transform = `translate3d(${(pos.x - SIZE / 2).toFixed(2)}px, ${(pos.y - SIZE / 2).toFixed(2)}px, 0) rotate(${quick ? 0 : lean.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
     root.classList.add('shown');
     // Parked and idle, it can be clicked; working, it is never in the way.
-    const resting = mode === 'idle' && !glide && Math.hypot(at.x - pos.x, at.y - pos.y) < 1;
+    // Only with nothing else on screen: over an answer it never takes a click meant for a control.
+    const resting = mode === 'idle' && !glide && Math.hypot(at.x - pos.x, at.y - pos.y) < 1 && !document.querySelector('#stage > *') && !onControl();
     if (resting !== root.classList.contains('resting')) {
       root.classList.toggle('resting', resting);
       root.classList.toggle('hit', resting);
@@ -216,7 +231,13 @@ export function createPen(root, { onOpen = null } = {}) {
     moveTo(x, y) { follower = null; perch = null; target = { x, y }; workedAt = performance.now(); },
     // Sit exactly at `at` (centre of the face) looking at `see`: beside a drawing, never on it.
     // Returns a token; `isAt(token)` says whether nothing has moved it since.
-    restAt(at, see = null) { follower = null; perch = { at, see }; workedAt = performance.now(); return perch; },
+    // While it is following words being written, the writing keeps it: one mover at a time.
+    restAt(at, see = null) {
+      if (follower) return { at, see };
+      perch = { at, see };
+      workedAt = performance.now();
+      return perch;
+    },
     isAt(token) { return !!token && perch === token && !follower; },
     // Track a moving point (a caret, the tip of a stroke). The returned function stops only this follow.
     follow(fn) {

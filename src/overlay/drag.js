@@ -19,12 +19,9 @@ export function makeDraggable(root, { handle = null, parts = false, onStart, onM
   let press = null, dragging = false;
   const own = parts ? OWN.replace('.pic-svg [data-name], ', '') : OWN;
 
-  root.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest(own)) return;
-    press = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    dragging = false;
-  });
-  root.addEventListener('pointermove', (e) => {
+  // The move and release are heard on the window, not the item: a quick first move often lands off
+  // the item (off a slim title strip at once), and the item would never hear the rest.
+  const move = (e) => {
     if (!press || e.pointerId !== press.id) return;
     const dx = e.clientX - press.x, dy = e.clientY - press.y;
     if (!dragging) {
@@ -36,9 +33,13 @@ export function makeDraggable(root, { handle = null, parts = false, onStart, onM
       onStart?.();
     }
     onMove(dx, dy);
-  });
+  };
   const end = (e) => {
     if (!press || e.pointerId !== press.id) return;
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', end);
+    removeEventListener('pointercancel', end);
+    document.documentElement.classList.remove('holding');
     if (dragging) {
       swallow = true;
       setTimeout(() => { swallow = false; }, 0);
@@ -49,9 +50,18 @@ export function makeDraggable(root, { handle = null, parts = false, onStart, onM
     press = null;
     dragging = false;
   };
-  root.addEventListener('pointerup', end);
-  root.addEventListener('pointercancel', end);
-  root.addEventListener('lostpointercapture', end);
+  // The window lost focus mid-press (a release elsewhere never comes): let go.
+  addEventListener('blur', () => { if (press) end({ pointerId: press.id }); });
+  root.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest(own)) return;
+    press = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    dragging = false;
+    // While held, the window keeps the pointer even off the item (app.js).
+    document.documentElement.classList.add('holding');
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  });
   if (handle && onReset) {
     root.addEventListener('dblclick', (e) => { if (e.target.closest(handle)) onReset(); });
   }

@@ -44,8 +44,9 @@ export function typeText(target, text, { cps = 32, pen = null, delay = 0 } = {})
   function finish() {
     cancelAnimationFrame(raf);
     for (; shown < chars.length; shown++) chars[shown].classList.add('on');
-    if (stopFollow) {
-      stopFollow();
+    // (With reduced motion the text comes at once and the face jumps straight past it.)
+    if (stopFollow || (pen && reducedMotion() && chars.length)) {
+      stopFollow?.();
       // The pen rests just past the last letter, clear of the words.
       const end = caret();
       if (end) pen.moveTo(end.x + 12, end.y - 12);

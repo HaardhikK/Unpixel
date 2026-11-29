@@ -1,5 +1,6 @@
 import { EASE_DRAW, EASE_OUT, reducedMotion, whenDone } from './motion.js';
 import { attachLabels, buildSteps, leavesOf, score } from './steps.js';
+import { outsideCorner } from './pen.js';
 
 const GLOW = '#3d7bf2';
 const BUILD_MS = 1100;
@@ -173,8 +174,7 @@ export function createDrawingReveal(svg, { pen = null, labels = [], quiet = [], 
   function cornerOfCard() {
     const card = svg.closest('.card');
     if (!card || card.classList.contains('bare')) return null;
-    const r = card.getBoundingClientRect();
-    return { x: r.right - FACE / 2 - 6, y: r.top + FACE / 2 + 2 };
+    return outsideCorner(card.getBoundingClientRect());
   }
   let perch = null;
   function label(step, glowing = true) {
