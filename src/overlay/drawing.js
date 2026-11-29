@@ -16,6 +16,8 @@ const INK_MS = 650;
 const FEATHER_PX = 1.3;
 const GROW_PX = 3;
 const REST_MS = 1100;
+// After a part is drawn and named, the face waits this long beside it before it moves out of the way.
+const REST_AFTER_MS = 1800;
 let inks = 0;
 const svgNode = (tag, attrs = {}) => {
   const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -155,11 +157,29 @@ export function createDrawingReveal(svg, { pen = null, labels = [], quiet = [], 
     }
   }
 
+  // The face as pen during a build never sits on the drawing: just outside the picture's box on the
+  // side nearest the part (eyes on the part), then beside the label's words on the side away from the
+  // picture; once the part is done and nothing else has moved it, it glides to the card's top-right
+  // corner, clear of the content.
+  const FACE = 24, CLEAR_PX = 8;
+  function besidePicture(c) {
+    const b = svg.getBoundingClientRect();
+    const sides = [
+      [c.x - b.left, { x: b.left - CLEAR_PX - FACE / 2, y: c.y }], [b.right - c.x, { x: b.right + CLEAR_PX + FACE / 2, y: c.y }],
+      [c.y - b.top, { x: c.x, y: b.top - CLEAR_PX - FACE / 2 }], [b.bottom - c.y, { x: c.x, y: b.bottom + CLEAR_PX + FACE / 2 }],
+    ].filter(([, p]) => p.x > FACE && p.x < innerWidth - FACE && p.y > FACE && p.y < innerHeight - FACE);
+    return (sides.sort((a, b2) => a[0] - b2[0])[0] || [0, { x: b.right + CLEAR_PX + FACE / 2, y: c.y }])[1];
+  }
+  function cornerOfCard() {
+    const card = svg.closest('.card');
+    if (!card || card.classList.contains('bare')) return null;
+    const r = card.getBoundingClientRect();
+    return { x: r.right - FACE / 2 - 6, y: r.top + FACE / 2 + 2 };
+  }
+  let perch = null;
   function label(step, glowing = true) {
-    if (pen) {
-      const c = centreOf(leavesOf(step.nodes));
-      if (c) pen.moveTo(c.x, c.y);
-    }
+    const c = pen && centreOf(leavesOf(step.nodes));
+    if (c) perch = pen.restAt(besidePicture(c), c);
     if (ink) ink.part(step);
     else if (glowing) glow(step);
     let end = 300;
@@ -183,14 +203,26 @@ export function createDrawingReveal(svg, { pen = null, labels = [], quiet = [], 
         track(t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: TEXT_MS, delay: at + j * 60, easing: 'ease-out', fill: 'backwards' }));
       });
       end = Math.max(end, at + TEXT_MS + l.texts.length * 60);
-      if (pen && l.texts.length) {
-        const last = l.texts.at(-1);
+      if (c && l.texts.length) {
         later(() => {
-          const r = last.getBoundingClientRect();
-          if (r.width) pen.moveTo(r.right + 12, r.top + r.height / 2 - 8);
+          if (!pen.isAt(perch)) return;
+          const boxes = l.texts.map((t) => t.getBoundingClientRect()).filter((r) => r.width);
+          if (!boxes.length) return;
+          const left = Math.min(...boxes.map((r) => r.left)), right = Math.max(...boxes.map((r) => r.right));
+          const top = Math.min(...boxes.map((r) => r.top)), bottom = Math.max(...boxes.map((r) => r.bottom));
+          const pic = svg.getBoundingClientRect();
+          // On the outer side of the words: away from the picture's middle.
+          const outer = (left + right) / 2 < pic.left + pic.width / 2 ? left - CLEAR_PX - FACE / 2 : right + CLEAR_PX + FACE / 2;
+          perch = pen.restAt({ x: Math.max(FACE / 2, Math.min(innerWidth - FACE / 2, outer)), y: (top + bottom) / 2 }, c);
         }, at);
       }
     });
+    if (c) {
+      later(() => {
+        const corner = pen.isAt(perch) && cornerOfCard();
+        if (corner) perch = pen.restAt(corner, c);
+      }, end + REST_AFTER_MS);
+    }
     return wait(end);
   }
 

@@ -56,7 +56,7 @@ export function watchPartCards({ bridge, lesson, onAsk, onChange }) {
     const w = card.offsetWidth, h = card.offsetHeight;
     const midX = r.left + r.width / 2 - w / 2, midY = r.top + r.height / 2 - h / 2;
     const grow = (b, k) => ({ left: b.left - k, top: b.top - k, right: b.right + k, bottom: b.bottom + k });
-    const avoid = [...document.querySelectorAll('.pills .pill')].map((p) => grow(p.getBoundingClientRect(), 12));
+    const avoid = [...document.querySelectorAll('.pills .pill, .stage .photo')].map((p) => grow(p.getBoundingClientRect(), 12));
     const tag = document.querySelector('.name-tag.on');
     if (tag) avoid.push(grow(tag.getBoundingClientRect(), 8));
     const clearPic = grow(pic, EDGE);

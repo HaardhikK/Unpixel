@@ -48,7 +48,7 @@ export function createPen(root, { onOpen = null } = {}) {
     whenDone(ring.animate([{ scale: '1', opacity: 0.45 }, { scale: '1.3', opacity: 0 }], { duration: 340, delay: 110, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'both' }), () => ring.remove());
   }
   let mode = 'idle';
-  let cursor = null, target = null, follower = null;
+  let cursor = null, target = null, follower = null, perch = null;
   let home = () => null;
   let level = 0;
   const pos = { x: 0, y: 0, placed: false };
@@ -62,6 +62,7 @@ export function createPen(root, { onOpen = null } = {}) {
   // Where the face sits, and what it looks at.
   function spot() {
     if (mode === 'speaking') {
+      if (perch && !follower) return { at: perch.at, see: perch.see, size: 1 };
       if (follower) {
         const p = follower();
         if (p) target = p;
@@ -159,6 +160,7 @@ export function createPen(root, { onOpen = null } = {}) {
       if (next === mode) return;
       mode = next;
       follower = null;
+      perch = null;
       if (next !== 'speaking') target = null;
       root.dataset.mode = next;
     },
@@ -171,9 +173,14 @@ export function createPen(root, { onOpen = null } = {}) {
     setLevel(v) { level = clamp(v, 0, 1); },
     // Where the answer will appear: the face waits there before the first thing is written.
     setHome(fn) { home = fn; },
-    moveTo(x, y) { follower = null; target = { x, y }; },
+    moveTo(x, y) { follower = null; perch = null; target = { x, y }; },
+    // Sit exactly at `at` (centre of the face) looking at `see`: beside a drawing, never on it.
+    // Returns a token; `isAt(token)` says whether nothing has moved it since.
+    restAt(at, see = null) { follower = null; perch = { at, see }; return perch; },
+    isAt(token) { return !!token && perch === token && !follower; },
     // Track a moving point (a caret, the tip of a stroke). The returned function stops only this follow.
     follow(fn) {
+      perch = null;
       follower = fn;
       return () => { if (follower === fn) follower = null; };
     },
