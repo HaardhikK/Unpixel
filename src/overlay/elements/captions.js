@@ -83,7 +83,8 @@ export function createCaptions(root) {
   function measure() {
     if (!line) return;
     const lh = lineHeight();
-    const last = line.spans.at(-1);
+    // As tall as the words heard so far need (one line until the sentence reaches a second).
+    const last = line.spans[Math.max(0, line.lit - 1)] || line.spans.at(-1);
     line.rows = last ? Math.min(LINES, Math.round(last.offsetTop / lh) + 1) : 1;
     const height = (line.rows * lh).toFixed(1) + 'px';
     if (view.style.height !== height) view.style.height = height;

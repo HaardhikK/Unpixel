@@ -1,5 +1,6 @@
 // A stand-in for the preload bridge: plays a fixture with the same events the main process sends.
-// `&late=a1,a2` holds those assets back until 20 s; `&fail=a1` makes them come back failed.
+// `&late=a1,a2` holds those assets back until 20 s; `&fail=a1` makes them come back failed;
+// `&slowpics` delays every picture by 25 s; `&nopics` fails every picture at 35 s.
 // A fixture with "stream": true arrives the way the planner streams it: the first beats, the rest
 // shortly after, then the end of the script with its follow-ups (`&slowend`: much later). `&voice` adds streamed speech, so the
 // player runs on the speech clock. A drawing with "png" comes the way the pipeline sends it: the
@@ -81,6 +82,11 @@ const LATE = flag('late');
 const FAIL = flag('fail');
 const VOICE = new URLSearchParams(location.search).has('voice');
 const SLOW_END = new URLSearchParams(location.search).has('slowend');
+// `&slowpics`: every picture arrives 25 s later than usual (F13 busy); `&nopics`: every picture fails at 35 s.
+const SLOW_PICS = new URLSearchParams(location.search).has('slowpics');
+const SLOW_PICS_S = 25;
+const NO_PICS = new URLSearchParams(location.search).has('nopics');
+const NO_PICS_S = 35;
 
 const url = (path) => new URL(path, import.meta.url);
 
@@ -132,19 +138,19 @@ export function createMockBridge(first) {
     if (voiced) later(t + think - 0.16, () => emit('progress-cut', { fadeMs: 150 }));
     for (const [id, a] of Object.entries(fixture.assets || {})) {
       const loading = Promise.all([a.svg && fetch(url(a.svg)).then((r) => r.text()), a.png && dataUrl(a.png)]);
-      const at = LATE.has(id) ? LATE_S : a.at;
+      const at = NO_PICS ? NO_PICS_S : SLOW_PICS ? a.at + SLOW_PICS_S : LATE.has(id) ? LATE_S : a.at;
       later(t + at, async () => {
         const [svg, png] = await loading;
         if (mine !== turn) return;
         const ms = LATE.has(id) ? at * 1000 : a.ms;
-        if (FAIL.has(id)) return emit('asset', { id, status: 'failed', ms: at * 1000 });
+        if (FAIL.has(id) || NO_PICS) return emit('asset', { id, status: 'failed', ms: at * 1000 });
         if (!(svg && png)) return emit('asset', { id, status: 'ready', ms, ...(svg && { svg }), ...(png && { png }) });
         const area = a.pngViewBox ? { pngViewBox: a.pngViewBox } : {};
         emit('asset', { id, status: 'ready', ms, svg: plain(svg), png, ...area });
         later(LABELS_AFTER_S, () => { if (mine === turn) emit('asset', { id, status: 'ready', ms, svg, labelsReady: true, ...area }); });
       });
       // Extra views of the same drawing (interior, exploded) come `at` seconds after it, one by one.
-      for (const [layer, l] of Object.entries(a.layers || {})) {
+      for (const [layer, l] of Object.entries(NO_PICS ? {} : a.layers || {})) {
         const files = Promise.all([l.svg && fetch(url(l.svg)).then((r) => r.text()), l.png && dataUrl(l.png)]);
         later(t + at + l.at, async () => {
           const [svg, png] = await files;

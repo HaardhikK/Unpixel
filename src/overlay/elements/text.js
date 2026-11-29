@@ -35,7 +35,7 @@ export function typeText(target, text, { cps = 32, pen = null, delay = 0 } = {})
 
   const caret = () => {
     const ch = chars[Math.max(0, shown - 1)];
-    if (!ch) return null;
+    if (!ch || !ch.isConnected) return null;
     const r = ch.getBoundingClientRect();
     // The foot of the caret, on the baseline just after the last letter set.
     return { x: shown ? r.right : r.left, y: r.bottom - r.height * 0.2 };

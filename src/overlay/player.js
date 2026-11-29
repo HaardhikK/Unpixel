@@ -111,19 +111,64 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
     const entry = { picture, card, due: [null], final: false, ready: false, failed: false };
     pictures.set(assetId, entry);
     const asset = assets.get(assetId);
+    // Still on its way: it takes no room and shows nothing until it arrives.
     if (asset) settleAsset(assetId, asset);
-    else picture.showLoader();
+    else picture.root.classList.add('pending');
     return entry;
+  }
+
+  // A card whose only content would be a picture still on its way opens when that picture arrives;
+  // until then its picture beats wait here (and are dropped if it fails).
+  const waitingFor = new Map();
+  const cardOfAsset = (id) => beats.find((b) => b?.show?.type === 'picture' && b.show.asset === id)?.show.card || firstCardId();
+  const hasText = (cardId) => beats.some((b) => b?.show && (b.show.card || firstCardId()) === cardId && ['title', 'point', 'tag'].includes(b.show.type));
+  function holdBack(s) {
+    if (pictures.has(s.asset) || assets.get(s.asset)) return false;
+    const own = s.card || cardOfAsset(s.asset);
+    if (stage.card(own) || hasText(own)) return false;
+    if (!waitingFor.has(s.asset)) waitingFor.set(s.asset, []);
+    waitingFor.get(s.asset).push(s);
+    return true;
+  }
+  function release(id, asset) {
+    const list = waitingFor.get(id);
+    if (!list) return;
+    waitingFor.delete(id);
+    if (asset.status === 'ready' && asset.svg) list.forEach(show);
+  }
+
+  // A card never stands with only its title while the voice goes on: after about 4 s the sentence
+  // being spoken gives it a short point.
+  const BARE_S = 4;
+  const titled = new Map();
+  function keyPhrase(say) {
+    const w = String(say || '').replace(/[.!?;:,]+$/, '').split(/\s+/).filter(Boolean).slice(0, 7);
+    if (w.length < 2) return '';
+    const text = w.join(' ').replace(/[,;:]$/, '');
+    return text[0].toUpperCase() + text.slice(1);
+  }
+  function checkBare(now, due) {
+    for (const [id, { at, index }] of titled) {
+      const card = stage.card(id);
+      if (!card || card.hasContent()) { titled.delete(id); continue; }
+      if (now - at < BARE_S || due <= index) continue;
+      titled.delete(id);
+      const phrase = keyPhrase(beats[due]?.say);
+      if (phrase) card.addPoint(phrase);
+    }
   }
 
   // A picture that never comes still leaves its named parts on the card, as plain lines.
   const sayInstead = (entry, match) => { if (match) entry.card.addPoint(match[0].toUpperCase() + match.slice(1)); };
 
   async function settleAsset(id, asset) {
+    release(id, asset);
     const entry = pictures.get(id);
     if (entry && entry.ready && asset.labelsReady && asset.svg) entry.picture.addLabels(asset.svg, asset.dropLabels || []);
     if (entry && !entry.ready) {
       entry.ready = true;
+      // A failed picture that never showed just goes; it never opens as an empty area first.
+      if (asset.status === 'ready' && asset.svg) entry.picture.root.classList.remove('pending');
       const reveal = asset.status === 'ready' && asset.svg
         ? await entry.picture.setSvg(asset.svg, asset.dropLabels || [], asset.png || null, asset.pngViewBox || '')
         : entry.picture.fail();
@@ -136,12 +181,23 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
         entry.due.splice(0).forEach((match) => { if (typeof match === 'string') sayInstead(entry, match); });
       }
     }
+    // A picture beside the cards joins the stage only once its image has arrived and decoded: never an
+    // empty tile or a caption without its picture. One that fails or never comes never appears.
     const photo = photos.get(id);
-    if (photo && !photo.ready) {
+    if (photo && !photo.ready && asset.status) {
       photo.ready = true;
       const src = asset.status === 'ready' && (asset.png || (asset.svg && 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(asset.svg)));
-      const shown = src && await photo.view.setImage(src);
-      if (!shown && !stopped) stage.dropPhoto(photo.view);
+      if (!src) return;
+      const probe = new Image();
+      probe.src = src;
+      try { await probe.decode(); } catch { return; }
+      if (stopped) return;
+      const view = stage.addPhoto({ caption: photo.caption });
+      if (!view) return;
+      photo.view = view;
+      view.appear();
+      const shown = await view.setImage(src);
+      if (!shown && !stopped) stage.dropPhoto(view);
       else if (shown) setTimeout(() => { photo.shown = true; tryLinks(); autoLink(id); }, LINK_AFTER_MS);
     }
   }
@@ -161,6 +217,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
       case 'point': return card().addPoint(s.head || s.text || '');
       case 'tag': return card().addTag(s.text || '');
       case 'picture': {
+        if (holdBack(s)) return;
         const held = pictures.get(s.asset);
         if (!held) placePicture(s.asset, s.card);
         else if (held.picture.reveal && !held.due.length) held.picture.reveal.reveal(null);
@@ -170,6 +227,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
       case 'flow':
       case 'focus':
       case 'reveal': {
+        if (holdBack(s)) return;
         const entry = pictures.get(s.asset) || placePicture(s.asset, s.card);
         const reveal = entry.picture.reveal;
         if (s.type !== 'reveal') {
@@ -184,13 +242,9 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
       }
       case 'photo': {
         if (photos.has(s.asset)) return;
-        const view = stage.addPhoto({ caption: s.caption || '' });
-        if (!view) return;
-        photos.set(s.asset, { view, ready: false, caption: s.caption || '' });
-        view.appear();
+        photos.set(s.asset, { view: null, ready: false, caption: s.caption || '' });
         const asset = assets.get(s.asset);
         if (asset) settleAsset(s.asset, asset);
-        else requestAnimationFrame(() => view.showLoader());
         return;
       }
       case 'link':
@@ -240,7 +294,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
   }
   function autoLink(assetId) {
     const photo = photos.get(assetId);
-    if (!links || stopped || !photo || links.has(photo.view.root)) return;
+    if (!links || stopped || !photo?.view || links.has(photo.view.root)) return;
     if (pendingLinks.some((l) => l.s.to?.asset === assetId)) return;
     const card = stage.card(firstCardId());
     const item = card && matchFor(photo.caption, [card.root]);
@@ -255,6 +309,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
     currentBeat = i;
     const s = beat.show && typeof beat.show === 'object' ? beat.show : null;
     if (s?.card) activeCard = s.card;
+    if (s?.type === 'title') titled.set(s.card || firstCardId(), { at: clock(), index: i });
     if (complete) for (const [id, last] of lastMention) if (last < i) finishAsset(id);
     if (s) {
       try { show(s); } catch (err) { console.warn('overlay: a beat could not be shown:', err); }
@@ -325,6 +380,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
     const heardBy = audio ? audio.queued : Infinity;
     for (const [i, at] of times) if (ahead >= at && at < heardBy && i < beats.length && i > due) due = i;
     for (let i = 0; i <= due; i++) if (!played.has(i)) play(i);
+    checkBare(now, due);
     if (captions && due >= 0 && beats[due]) {
       try { caption(due, times, now); } catch (err) { console.warn('overlay: caption failed:', err); }
     }
@@ -386,7 +442,7 @@ export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, 
         if (entry.picture.reveal) entry.picture.reveal.stop();
         else entry.picture.fail();
       }
-      for (const photo of photos.values()) if (!photo.ready) stage.dropPhoto(photo.view);
+      for (const photo of photos.values()) if (photo.view && !photo.shown) stage.dropPhoto(photo.view);
     },
   };
 }

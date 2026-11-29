@@ -1,9 +1,9 @@
 import { EASE_OUT, el, reducedMotion, whenDone } from '../motion.js';
 import { edge, pill } from './edge.js';
-import { createPlaceholder } from './placeholder.js';
 import { typeText } from './text.js';
 
-// One of F13's pictures beside the cards, with its caption as a small white pill beneath. A cutout
+// One of F13's pictures beside the cards (added only once its image has arrived), with its caption
+// as a small paper pill beneath. A cutout
 // (transparent around the subject) floats frameless with a thin white edge and a soft shadow; a full
 // rectangle is a plain rounded picture with a thin white border. `stacked`: a card of the fanned
 // stack, always a rounded square tile so the stack stays neat.
@@ -22,7 +22,6 @@ export function createPhoto({ caption, width, pen, stacked = false }) {
   edge(frame, { r: 12, key: `photo:${caption}`, inset: 1.5 });
   pill(title, `caption:${caption}`, 1.2);
 
-  let holder = null;
   let jobs = [];
 
   return {
@@ -37,11 +36,6 @@ export function createPhoto({ caption, width, pen, stacked = false }) {
     },
     // Later cards of a stack become tiles too.
     stack() { root.classList.add('stacked'); frame.style.aspectRatio = ''; },
-    showLoader() {
-      if (holder || img.src) return;
-      holder = createPlaceholder();
-      frame.append(holder.root);
-    },
     async setImage(src) {
       img.src = src;
       try { await img.decode(); } catch { return false; }
@@ -56,7 +50,6 @@ export function createPhoto({ caption, width, pen, stacked = false }) {
           frame.animate([{ height: before + 'px' }, { height: after + 'px' }], { duration: 420, easing: EASE_OUT });
         }
       }
-      if (holder) { holder.resolve(); holder = null; }
       img.style.opacity = '';
       img.animate(
         [{ opacity: 0, transform: 'scale(1.03)' }, { opacity: 1, transform: 'none' }],
@@ -66,13 +59,12 @@ export function createPhoto({ caption, width, pen, stacked = false }) {
     },
     // Lift the picture away; resolves once it is gone so the others can close up.
     fold() {
-      if (holder) { holder.fail(); holder = null; }
       const quick = reducedMotion();
       const frames = quick ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -10px' }];
       return whenDone(root.animate(frames, { duration: quick ? 200 : 520, delay: quick ? 0 : 380, easing: EASE_OUT, fill: 'forwards' }), () => root.remove());
     },
     finishTyping() { jobs.forEach((j) => j.finish()); jobs = []; },
-    stop() { if (holder) holder.stop(); },
+    stop() {},
   };
 }
 

@@ -79,7 +79,8 @@ export async function runCheck() {
   const drawn = await until(() => document.querySelector('#stage .pic-svg [data-name="old"]'));
   ask('pic2', withPicture('pic2'));
   emit('asset-layer', { id: 'a1', layer: 'interior', status: 'ready', svg, answer: 'pic1' });
-  const placed = await until(() => document.querySelectorAll('#stage .picture').length === 1 && !document.querySelector('#stage .pic-svg [data-name="old"]'));
+  // (The new answer's picture has not come, so its card waits: nothing of the old one may remain.)
+  const placed = await until(() => document.querySelectorAll('#stage .picture').length <= 1 && !document.querySelector('#stage .pic-svg [data-name="old"]'));
   expect('the next answer does not reuse the last picture', drawn && placed, drawn ? '' : 'the first picture never showed');
 
   // Holes, nulls and empty sentences never stop the player.
@@ -152,6 +153,32 @@ export async function runCheck() {
     dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
   }
   expect('the glass is a round lens at the pointer (65–130 px), the rest stays outside', lensOk, lensDetail);
+
+  // Pictures that never come (F13 busy): no empty tile, no blank picture area, and the card is never a
+  // bare title while the voice goes on; when they fail, nothing of them appears.
+  emit('state', { state: 'thinking' });
+  emit('script', script('slow', [
+    { say: 'Here is the engine everyone flies on.', show: { type: 'title', card: 'c1', text: 'The engine' } },
+    { say: 'It looks like this from the side.', show: { type: 'picture', card: 'c1', asset: 's1' } },
+    { say: 'And this is one hanging under a wing.', show: { type: 'photo', asset: 's2', caption: 'Under the wing' } },
+    { say: 'Air comes in at the front and leaves much faster.' },
+    { say: 'That difference in speed is the thrust.' },
+  ], { assets: [{ id: 's1', kind: 'drawing' }, { id: 's2', kind: 'drawing', photo: true }], followups: ['y?'] }));
+  emit('state', { state: 'speaking' });
+  let emptyTile = false, blank = false;
+  const watchSlow = setInterval(() => {
+    emptyTile ||= [...document.querySelectorAll('#stage .photo')].some((n) => !n.querySelector('.ph-img')?.naturalWidth);
+    blank ||= [...document.querySelectorAll('#stage .picture:not(.pending)')].some((n) => !n.querySelector('.pic-svg'));
+  }, 100);
+  const slowEnded = await until(() => [...document.querySelectorAll('#pills .ask')].some((b) => b.textContent.includes('y?')), 30000);
+  const point = texts().find((t) => t && t !== 'The engine');
+  emit('asset', { id: 's1', status: 'failed', answer: 'slow' });
+  emit('asset', { id: 's2', status: 'failed', answer: 'slow' });
+  await new Promise((r) => setTimeout(r, 1200));
+  clearInterval(watchSlow);
+  const photoShown = document.querySelectorAll('#stage .photo').length > 0;
+  expect('a picture still on its way shows nothing (no empty tile, no blank area), the card still gets a point', slowEnded && !emptyTile && !blank && !photoShown && !!point,
+    `ended ${slowEnded}, empty tile ${emptyTile}, blank area ${blank}, photo after fail ${photoShown}, point "${point || ''}"`);
 
   // Malformed and stale events are dropped quietly.
   for (const name of ['asset-layer', 'words', 'beats', 'beat', 'script-end', 'asset', 'progress', 'script', 'audio', 'state', 'cursor', 'clear']) {

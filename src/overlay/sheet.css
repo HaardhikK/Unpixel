@@ -87,8 +87,9 @@
 }
 .tag.edged { border-color: transparent; }
 
-/* Pictures sit straight on the white */
+/* Pictures sit straight on the paper; one still on its way takes no room at all. */
 .picture { display: flex; flex-direction: column; align-items: center; }
+.picture.pending { display: none; }
 .pic-box { position: relative; }
 
 /* Hover: the part's own shape, a faint tint inside a 2 px outline. */

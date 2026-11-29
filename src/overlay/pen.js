@@ -14,6 +14,7 @@ const LOOK_Y = 0.09;
 const easeInOut = (t) => (1 - Math.cos(Math.PI * t)) / 2;
 const TOP_SPEED = 0.9;
 const MAX_STEP_PX = 20;
+const IDLE_MS = 2000;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // The companion: a small dark rounded face with two cream eyes. Idle, it rests at the top centre and
@@ -60,13 +61,44 @@ export function createPen(root, { onOpen = null } = {}) {
 
   const pill = () => document.querySelector('.status');
 
+  // Speaking, it rests only beside what is being written, or at the top-right corner of the card it is
+  // working on: after 2 s with nothing new to do, or whenever it has come to rest on the captions, the
+  // pills, a picture beside the cards or a part note.
+  let checkAt = 0, workedAt = performance.now(), cornerPerch = null;
+  // (Words count too: text that moved under a face resting where it was written.)
+  const AWAY = '.captions.on, .pills .pill, .stage .photo, .part-card.on, .stage .word';
+  function corner() {
+    const cards = [...document.querySelectorAll('#stage .card:not(.bare)')].map((n) => n.getBoundingClientRect()).filter((r) => r.width);
+    if (!cards.length) return null;
+    const near = cards.reduce((a, r) => (Math.hypot(r.right - pos.x, r.top - pos.y) < Math.hypot(a.right - pos.x, a.top - pos.y) ? r : a));
+    return { x: near.right - SIZE / 2 - 6, y: near.top + SIZE / 2 + 2 };
+  }
+  function aside(now, at) {
+    checkAt = now + 250;
+    if (Math.hypot(at.x - pos.x, at.y - pos.y) > 2) return;
+    const me = { left: pos.x - SIZE / 2, right: pos.x + SIZE / 2, top: pos.y - SIZE / 2, bottom: pos.y + SIZE / 2 };
+    const onSomething = [...document.querySelectorAll(AWAY)].some((n) => {
+      const r = n.getBoundingClientRect();
+      return r.width && me.left < r.right && me.right > r.left && me.top < r.bottom && me.bottom > r.top && parseFloat(getComputedStyle(n).opacity) > 0.05;
+    });
+    const idle = now - workedAt > IDLE_MS;
+    if (!onSomething && !idle) return;
+    if (cornerPerch && perch === cornerPerch) return;
+    const c = corner();
+    if (!c) return;
+    cornerPerch = perch = { at: c, see: null };
+    target = null;
+  }
+
   // Where the face sits, and what it looks at.
   function spot() {
     if (mode === 'speaking') {
       if (perch && !follower) return { at: perch.at, see: perch.see, size: 1 };
       if (follower) {
+        // A follow whose element is gone (removed, never shown) lets go at once.
         const p = follower();
         if (p) target = p;
+        else follower = null;
       }
       if (target) return { at: { x: target.x + BESIDE.x, y: target.y + BESIDE.y }, see: target, size: 1 };
       const h = home();
@@ -122,7 +154,7 @@ export function createPen(root, { onOpen = null } = {}) {
       if (glide) glide = { fx: pos.x, fy: pos.y, t0: now, ms: clamp((Math.PI / 2) * Math.hypot(at.x - pos.x, at.y - pos.y) / TOP_SPEED, 200, 1400) };
     }
     lastGoal = at;
-    const speed = dt ? (pos.x - was) / dt : 0;
+    if (mode === 'speaking' && !glide && !follower && now > checkAt) aside(now, at);    const speed = dt ? (pos.x - was) / dt : 0;
     lean += (clamp(speed * 0.006, -5, 5) - lean) * (1 - Math.exp(-dt * 10));
     scale += (size - scale) * (1 - Math.exp(-dt * 10));
 
@@ -181,15 +213,16 @@ export function createPen(root, { onOpen = null } = {}) {
     setLevel(v) { level = clamp(v, 0, 1); },
     // Where the answer will appear: the face waits there before the first thing is written.
     setHome(fn) { home = fn; },
-    moveTo(x, y) { follower = null; perch = null; target = { x, y }; },
+    moveTo(x, y) { follower = null; perch = null; target = { x, y }; workedAt = performance.now(); },
     // Sit exactly at `at` (centre of the face) looking at `see`: beside a drawing, never on it.
     // Returns a token; `isAt(token)` says whether nothing has moved it since.
-    restAt(at, see = null) { follower = null; perch = { at, see }; return perch; },
+    restAt(at, see = null) { follower = null; perch = { at, see }; workedAt = performance.now(); return perch; },
     isAt(token) { return !!token && perch === token && !follower; },
     // Track a moving point (a caret, the tip of a stroke). The returned function stops only this follow.
     follow(fn) {
       perch = null;
       follower = fn;
+      workedAt = performance.now();
       return () => { if (follower === fn) follower = null; };
     },
     // The face's own box, so nothing else is placed on it.

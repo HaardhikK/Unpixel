@@ -81,6 +81,8 @@ export function createCard({ label, pen, bare = false }) {
         px -= p.shrink(px);
       }
     },
+    // Anything on it besides its title (a picture still on its way does not count).
+    hasContent() { return !!body.querySelector(':scope > .item:not(.t-head):not(.pending)'); },
     finishTyping() { for (const job of [...typing]) job.finish(); },
     stop() { pictures.forEach((p) => p.stop()); },
   };
