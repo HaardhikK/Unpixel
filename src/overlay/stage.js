@@ -35,6 +35,30 @@ export function createStage(root, { pen, onMoved = null }) {
     x: Math.max(KEEP_PX - w, Math.min(innerWidth - KEEP_PX, x)),
     y: Math.max(0, Math.min(innerHeight - KEEP_PX, y)),
   });
+  // A frameless model's drawing may reach past its box: how far on each side, measured from its parts.
+  const SAFE_PX = 16;
+  function overhang(c) {
+    const box = c.card.root.getBoundingClientRect();
+    const parts = [...c.card.root.querySelectorAll('.pic-svg [data-component-id]')].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.height);
+    if (!box.width || !parts.length) return { l: 0, t: 0, r: 0, b: 0 };
+    return {
+      l: Math.max(0, box.left - Math.min(...parts.map((r) => r.left))),
+      t: Math.max(0, box.top - Math.min(...parts.map((r) => r.top))),
+      r: Math.max(0, Math.max(...parts.map((r) => r.right)) - box.right),
+      b: Math.max(0, Math.max(...parts.map((r) => r.bottom)) - box.bottom),
+    };
+  }
+  // Keeps all of a frameless model on screen, 16 px in from every edge and clear of the status pill.
+  function fitBare(c, x, y, w = c.tw, h = c.th) {
+    const o = (c.over = overhang(c));
+    const W = innerWidth, H = innerHeight, r = rem();
+    x = Math.max(SAFE_PX + o.l, Math.min(W - SAFE_PX - o.r - w, x));
+    const underPill = x - o.l < W / 2 + r * 6 && x + w + o.r > W / 2 - r * 6;
+    const top = underPill ? Math.max(SAFE_PX, r * 3.6) : SAFE_PX;
+    y = Math.max(top + o.t, Math.min(H - SAFE_PX - o.b - h, y));
+    return { x, y };
+  }
+
   // Puts the item's box straight where it is now meant to be, without easing.
   function jump(list) {
     for (const it of list) {
@@ -65,7 +89,7 @@ export function createStage(root, { pen, onMoved = null }) {
           layout();
           jump(order);
         } else {
-          it.pin = clampTo(from.x + dx, from.y + dy, w, h);
+          it.pin = it.bare ? fitBare(it, from.x + dx, from.y + dy, w, h) : clampTo(from.x + dx, from.y + dy, w, h);
           it.tx = it.pin.x; it.ty = it.pin.y;
           jump([it]);
         }
@@ -167,6 +191,15 @@ export function createStage(root, { pen, onMoved = null }) {
     });
     // A card the user moved stays exactly where it was put.
     for (const c of cards) if (c.pin) { c.tx = c.pin.x; c.ty = c.pin.y; }
+    // A frameless model too tall for the screen gives up picture height first, then is kept on it.
+    for (const c of cards) {
+      if (!c.bare) continue;
+      const o = overhang(c);
+      const extra = c.th + o.t + o.b - (H - 2 * SAFE_PX - (topFor(M, c.tx, c.tx + c.tw) > m ? r * 3.6 - SAFE_PX : 0));
+      if (extra > 1) { c.card.tighten(extra); c.th = c.card.inner.offsetHeight; }
+      const at = fitBare(c, c.tx, c.ty);
+      c.tx = at.x; c.ty = at.y;
+    }
 
     // Photos start right of every column the answer will have, not only the ones already there.
     const left = Math.max(right, m + main + (side ? GAP + side : 0)) + GAP;
@@ -320,7 +353,7 @@ export function createStage(root, { pen, onMoved = null }) {
     },
     // Everything on the stage, as screen rectangles (for placing the pills clear of it).
     get rects() {
-      return [...cards.map((c) => ({ x: c.tx, y: c.ty, w: c.tw, h: c.th, card: true })), ...photos.filter((p) => p.shown !== false).map((p) => ({ x: p.tx, y: p.ty, w: p.photo.root.offsetWidth, h: p.th, photo: true }))];
+      return [...cards.map((c) => { const o = c.over || { l: 0, t: 0, r: 0, b: 0 }; return { x: c.tx - o.l, y: c.ty - o.t, w: c.tw + o.l + o.r, h: c.th + o.t + o.b, card: true }; }), ...photos.filter((p) => p.shown !== false).map((p) => ({ x: p.tx, y: p.ty, w: p.photo.root.offsetWidth, h: p.th, photo: true }))];
     },
     addPhoto({ caption }) {
       if (photos.length >= MAX_PHOTOS) return null;
