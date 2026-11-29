@@ -1,12 +1,15 @@
 // Turns an answer record into the stored note. Everything in it came from a model or the web: kept as plain text.
 
+// Ids become file names. Note ids are a slug plus a time suffix ("attention-is-all-you-need-mx0stin4");
+// asset ids are what the script allows ("a1", "p2").
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const ASSET_ID = /^[a-z0-9]{1,20}$/i;
+const ASSET_ID = /^[a-z][a-z0-9]{0,7}$/i;
 const PNG_PREFIX = 'data:image/png;base64,';
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const MAX_SVG = 4 * 1024 * 1024;
 
 export const isNoteId = (id) => typeof id === 'string' && ID.test(id);
+export const isAssetId = (id) => typeof id === 'string' && ASSET_ID.test(id);
 
 const text = (v, max = 2000) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const ms = (v) => Math.max(0, Math.min(4_294_967_295, Math.round(Number(v) || 0)));
@@ -51,7 +54,7 @@ function decodePng(dataUrl) {
   return buf.subarray(0, 4).equals(PNG_MAGIC) ? buf : null;
 }
 
-const LAYERS = ['interior', 'exploded'];
+export const LAYERS = ['interior', 'exploded'];
 const viewBoxText = (v) => (/^[-\d.\s]{1,80}$/.test(String(v ?? '')) ? String(v) : '');
 const names = (list) => (Array.isArray(list) ? list : []).map((n) => text(n, 60)).filter(Boolean).slice(0, 60);
 
@@ -63,7 +66,7 @@ export function toNote(record, traceRows = []) {
   const requests = new Map((script.assets ?? []).map((a) => [a.id, a]));
   const files = {};
   const pictures = (record.assets ?? [])
-    .filter((a) => ASSET_ID.test(String(a?.id)))
+    .filter((a) => isAssetId(a?.id))
     .map((a) => {
       const asked = requests.get(a.id) ?? {};
       const svg = typeof a.svg === 'string' && a.svg.length <= MAX_SVG ? a.svg : null;
