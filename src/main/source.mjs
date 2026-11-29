@@ -20,8 +20,8 @@ export async function selectedSource(file) {
   if (!mimeType) throw new Error('Choose a PDF, MP4 or WebM file.');
   const handle = await open(file, 'r');
   try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || !stat.size || stat.size > limit) throw new Error('Choose a nonempty file up to 12 MiB. For longer videos, pause on the frame and use the ordinary shortcut.');
+    const info = await handle.stat();
+    if (!info.isFile() || !info.size || info.size > limit) throw new Error('Choose a nonempty file up to 12 MiB. For longer videos, pause on the frame and use the ordinary shortcut.');
     const bytes = await handle.readFile();
     if (bytes.length > limit) throw new Error('File exceeds 12 MiB.');
     return { file, title: path.basename(file), part: { inlineData: { mimeType, data: bytes.toString('base64') } } };
@@ -149,7 +149,7 @@ export async function paperFrame(source, question, signal, trace = () => {}) {
     return format ? { jpeg: stdout, page: n } : null;
   } catch (err) {
     if (step) trace(...step, Date.now() - t, status(), JSON.stringify({ error: String(err.message).slice(0, 120) }));
-    if (signal.aborted) throw err;
+    if (signal?.aborted) throw err;
     log('PDF page not rendered:', err.message);
     return null;
   }

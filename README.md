@@ -2,16 +2,32 @@
 
 A desktop learning companion for Windows that explains what is on your screen, aloud, with pictures you can look inside and take apart.
 
-Press a hotkey over anything you are reading or watching: a web page, a PDF of a paper, a YouTube video. Ask by voice or by typing. Unpixel looks at your screen, researches, and explains aloud while paper cards build the explanation beside it: a title, a few short points, and pictures that draw themselves in step with the voice. Hover a picture to name its parts, look inside it through a glass lens, pull it apart, and click a part for a short note. Every answer is saved in a paper-and-pencil notebook.
+Press a hotkey over anything you are reading or watching: a web page, a PDF of a paper, a YouTube video. Ask by voice or by typing. Unpixel looks at your screen, researches, and explains aloud while paper cards build the explanation beside it: a title, a few short points, and pictures that draw themselves in step with the voice. Hover a picture to name its parts, look inside it through a glass lens, pull it apart, and click a part for a short note. Every answer is saved in a paper-and-pencil notebook, which can quiz you on your own pictures.
+
+Every picture Unpixel shows is drawn by F13 Espresso. The rest of the app exists to give F13 a good request quickly and to use the named parts it returns.
+
+## Why vector pictures matter here
+
+Espresso returns SVG in which each part of the object is a separate, named shape (for a turbofan: fan, compressor, combustion chamber, turbine, nozzle). A flat image is one block of pixels; this is a picture whose parts the app can address one by one. That is what makes the following possible:
+
+- **Part-by-part inking, on the spoken word.** A shaded drawing with four or more named parts first stands as a faint ghost. When the voice says a part's name, that part inks in through a soft mask of its own shape, the companion moves there and the label writes itself. The rest inks in when the explanation is done.
+- **Hover names any part.** The part under the pointer glows and a small handwritten tag shows its name.
+- **Glass X-ray lens.** For objects with insides, F13 draws a second picture: the same object, same view, cut away. A round glass lens follows the pointer and shows that interior lined up under the exterior, with the inner parts named. Hold Shift to widen it.
+- **Take apart.** For machines, F13 draws a third picture: an exploded view along the object's axis. Spread two fingers on the touchpad, or drag the tick slider under the picture, and the object comes apart as far as you pull. Double-click the slider to put it back. A small pill ("hover to look inside · spread to take apart") shows until first use.
+- **Click a part for a note.** A short note on what the part does, with "Ask more". The narration keeps playing.
+- **A paper's own figure, redrawn and moving.** When you ask about a figure on screen (for example the architecture diagram in a research paper), Unpixel cuts that figure out of the screenshot and sends it to F13. The labelled redraw plays as a moving diagram: blocks build one by one, arrows draw, and a signal travels along them while the voice walks through it. After the answer, a small step button takes the build, then a tour of its blocks, one step at a time (pull it back and let go to skip several); a second button plays the signal again.
+- **A quiz from your own pictures.** In the notebook, "quiz" asks questions on your saved drawings that have four or more named parts (six across two or more drawings, a shorter round from one), taking turns between naming a highlighted part and finding a named one.
+
+**Reference images.** F13 draws faster and more faithfully from a reference picture than from words alone. Unpixel finds one (a web photo that passes a check, or a picture from Gemini's image model) and passes it to F13 with the request. For the X-ray and take-apart views, Gemini edits the exterior into a cutaway or exploded reference first. References are never shown; only F13's drawing is.
 
 ## How it uses each partner
 
-Most of the work went into optimisation: every model was chosen by measurement, independent steps run in parallel, and every step before the first sound has a time limit. F13 sits at the centre of that pipeline. Every picture shown is F13's, and the rest of the pipeline exists to give it a good request quickly and to use the named parts it returns.
+Most of the work went into speed and accuracy: every model was chosen by measurement, a small decision model makes every yes/no judgement, independent steps run in parallel, and every step before the first sound has a time limit.
 
 | Partner | What it does in Unpixel |
 |---|---|
 | **F13 Espresso** | Draws every picture shown: an SVG with named parts plus an aligned shaded PNG. Three routes: from words (charts in about 2 s); from a reference image (a Wikipedia or Wikimedia photo found by Tavily, or a generated reference); from the screen (a figure cropped out of a local PDF and redrawn with every block named). Also draws the X-ray and exploded layers. |
-| **Gemini** | `gemini-decision-1` makes every judgement: explanation or picture only; whether the question points at the screen; realistic or diagram for each picture; whether a picture really shows the requested thing; whether each label is a real part (wrong labels are dropped); whether an object has an inside worth an X-ray, whether it comes apart and along which axis, and whether the picture is already a cutaway; whether a reference photo is usable. `gemini-3.8-flash` writes every answer, streamed. `gemini-4-hydrogen` reads the screen to find what "this" is. An image model makes reference pictures and the cutaway and exploded edits, which are never shown: F13 redraws them. Gemini also watches a YouTube video found by its title and embeds notes for recall. |
+| **Gemini** | `gemini-decision-1` makes every judgement: explanation or picture only; whether the question points at the screen; realistic or diagram for each picture; whether a picture really shows the requested thing; whether each label is a real part (wrong labels are dropped); whether an object has an inside worth an X-ray, whether it comes apart and along which axis, and whether the picture is already a cutaway; whether a reference photo is usable. `gemini-3.8-flash` writes every answer, streamed. `gemini-4-hydrogen` reads the screen to find what "this" is. `gemini-3.1-flash-lite-image` makes reference pictures and the cutaway and exploded edits, which are never shown: F13 redraws them. Gemini also watches a YouTube video found by its title, and `gemini-embedding-2` embeds notes for recall. All model ids are in `src/main/models.mjs`. |
 | **Tavily** | Three or four searches in parallel (overview, how it works, one limited to reference sites); image search limited to reference sites for F13 references; the YouTube video in front, by window title; a paper's abstract, by its title. |
 | **Gradium** | Speech to text for the question. Text to speech with a timestamp for every word, used to show each picture part on the word that names it and to drive the captions. Spoken progress lines while thinking. |
 | **ClickHouse** | Four tables: `sessions`, `events` (one row per pipeline step with partner, model and time), `pictures`, `user_notes`. Recall of related earlier notes by embedding similarity; the notebook's search and related notes. |
@@ -19,27 +35,14 @@ Most of the work went into optimisation: every model was chosen by measurement, 
 
 ### Speed and accuracy, measured
 
-- **Models compared before choosing.** Gemini 4 Neon took 84 to 90 s to plan an answer in real runs, so it was removed from the answer path. `gemini-3.8-flash` produced its first two sentences in about 4.3 to 4.6 s against 7.7 to 9.3 s for `gemini-4-hydrogen` at similar quality, so flash writes the answer and hydrogen reads the screen.
+- **Models compared before choosing.** Gemini 4 Neon took 84 to 90 s to plan an answer in test runs, so it was removed from the answer path. `gemini-3.8-flash` produced its first two sentences in about 4.3 to 4.6 s against 7.7 to 9.3 s for `gemini-4-hydrogen` at similar quality, so flash writes the answer and hydrogen reads the screen.
 - **A decision model for every judgement.** `gemini-decision-1` answers in about 0.2 to 0.8 s; a general model took about 2.3 s for the same routing. The picture check moved from a general model (3.6 to 17.5 s) to the decision model (about 0.5 to 1.7 s).
 - **References make F13 faster and truer.** A picture from a reference image took 9 to 15 s against 17 to 24 s from words, and is far more faithful.
-- **F13 in parallel.** Up to three requests at once, 0.6 s apart: three pictures in 19.9 s instead of 36.6 s one after another. The labelled copy is fetched separately (about 3 s) after the first PNG, so the picture appears sooner. Everything F13 draws is cached on disk by request.
-- **Layers that line up.** For the X-ray and exploded views, Gemini edits the exterior, F13 redraws it, and the interior is checked against the exterior by silhouette overlap (turbofan 0.96, heart 0.93). A layer that does not line up is dropped.
-- **Speech starts early.** The plan is streamed, so speech needs only the first two sentences (and the main picture), not the whole answer; Gradium takes about 0.1 s from text to first audio. Every step on the way to the first sound has a time limit (`src/main/timing.mjs`).
+- **F13 in parallel.** Up to three requests at once, 0.6 s apart: three pictures in 19.9 s instead of 36.6 s one after another. The main picture is requested first, and a draft of it starts from the question alone, before the plan exists. The labelled copy is fetched separately (about 3 s) after the first PNG, so the picture appears sooner. Identical requests are shared, and everything F13 draws is cached on disk by request.
+- **Layers that line up.** For the X-ray and exploded views, Gemini edits the exterior, F13 redraws it, and the interior is checked against the exterior by silhouette overlap (turbofan 0.96, heart 0.93). An interior that overlaps less than 0.8 is dropped.
+- **Speech starts early.** The plan is streamed, so speech needs only the first two checked sentences (and the main picture), not the whole answer; Gradium takes about 0.1 s from text to first audio. Every step on the way to the first sound has a time limit (`src/main/timing.mjs`).
 - **Research in parallel.** Tavily's three or four searches take about 1.7 s in total.
 - **A smooth overlay.** The diagram engine's start-up went from about 1.16 s blocking to under 10 ms; picture arrival stalls from 220 to 270 ms to under 35 ms; the X-ray layer arrival stall from 412 ms to under 60 ms.
-
-## Why vector pictures matter here
-
-Every picture Unpixel shows is drawn by F13 Espresso. Espresso returns SVG in which each part of the object is a separate, named shape (for a turbofan: fan, compressor, combustion chamber, turbine, nozzle). A flat image is one block of pixels; this is a picture whose parts the app can address one by one. That is what makes the following possible:
-
-- **Part-by-part inking.** A shaded drawing with four or more named parts first stands as a faint ghost. As each sentence names a part, that part inks in through a soft mask of its own shape, the companion moves there and the label writes itself. The rest inks in when the explanation is done.
-- **Hover names any part.** The part under the pointer glows and a small handwritten tag shows its name.
-- **Glass X-ray lens.** For objects with insides, F13 draws a second picture: the same object, same view, cut away. A round glass lens follows the pointer and shows that interior lined up under the exterior, with the inner parts named. Hold Shift to widen it.
-- **Take apart.** For machines, F13 draws a third picture: an exploded view along the object's axis. Spread two fingers on the touchpad, or drag the tick slider under the picture, and the object comes apart as far as you pull. Double-click the slider to put it back. A small pill ("hover to look inside · spread to take apart") shows until first use.
-- **A paper's own figure, redrawn and moving.** When you ask about a figure on screen (for example the architecture diagram in a research paper), Unpixel cuts that figure out of the screenshot and sends it to F13. The labelled redraw plays as a moving diagram: blocks build one by one, arrows draw, and a signal travels along them while the voice walks through it. After the answer, a small step button takes the build, then a tour of its blocks, one step at a time (pull it back and let go to skip several); a second button plays the signal again.
-- **Click a part for a note.** A short note on what the part does, with "Ask more". The narration keeps playing.
-
-**Reference images.** F13 draws faster and more faithfully from a reference picture than from words alone. Unpixel finds one (a web photo that passes a check, or a picture from Gemini's image model) and passes it to F13 with the request. For the X-ray and take-apart views, Gemini edits the exterior into a cutaway or exploded reference first. References are never shown; only F13's drawing is.
 
 ## On screen
 
@@ -52,7 +55,7 @@ Every picture Unpixel shows is drawn by F13 Espresso. Espresso returns SVG in wh
 
 ## How an answer is made
 
-All time limits live in `src/main/timing.mjs`. A limit that runs out never fails the answer: the step is skipped or its default is used.
+All time limits are in `src/main/timing.mjs`. A limit that runs out never fails the answer: the step is skipped or its default is used.
 
 1. **Hotkey** (`src/main/main.mjs`). The screen is captured (`capture.mjs`, 3 s) and the foreground window's title is read (`focus.mjs`, 1 s). An open local PDF (`source.mjs`) or the YouTube video in front (`pipeline/youtube.mjs`) is attached if found within 1.5 s.
 2. **Route** (`pipeline/route.mjs`). One Gemini decision call answers several questions at once: explanation or picture only, answer form, difficulty, whether the question means the screen, whether the subject is a physical thing. Capped at 3 s, then defaults.
@@ -83,7 +86,7 @@ Other parts: Electron 45, `ws` for the speech sockets, DOMPurify (vendored), the
 
 ## The notebook
 
-`Ctrl+Shift+N`, the tray, or a click on the resting face opens it. It looks like a paper notebook drawn in pencil and pen. Notes are listed by date (newest first) or by topic, with one toggle; by topic, past topics sit as a small cluster of chips that filter the list. Search finds notes by words. A note shows the question, the narration as text, its pictures (with hover, part notes, the X-ray lens and take-apart), its sources, related notes and a space for your own words. "replay" plays the note again over the screen, with no new model calls. "quiz" (once at least two drawings have named parts) asks six questions on your own drawings, taking turns between naming a highlighted part and finding a named one.
+`Ctrl+Shift+N`, the tray, or a click on the resting face opens it. It looks like a paper notebook drawn in pencil and pen. Notes are listed by date (newest first) or by topic, with one toggle; by topic, past topics sit as a small cluster of chips that filter the list. Search finds notes by words. A note shows the question, the narration as text, its pictures (with hover, part notes, the X-ray lens and take-apart), its sources, related notes and a space for your own words. "replay" plays the note again over the screen, with no new model calls. "quiz" asks questions on your own labelled drawings (see above).
 
 ## Run it
 
@@ -165,7 +168,7 @@ src/
   overlay/           what you see over the screen: player, stage, companion, cards, pictures,
                      lens and take-apart, arrows, captions; flow/ is the moving-diagram engine
   notebook/          the notes window and the quiz
-scripts/             tests and smoke checks
+scripts/             tests and smoke checks; make-arrows/clean-arrows and make-icons rebuild assets
 assets/              icons, fonts, arrow artwork
 ```
 
@@ -175,9 +178,9 @@ assets/              icons, fonts, arrow artwork
 npm test
 ```
 
-runs, in order, with no network and no keys: `main-test` (main process with Electron replaced by stand-ins), `fixes-test` (shared F13 requests, cache writes, safe downloads, socket timeouts, cache pruning), `pipeline-test` (the answer pipeline on recorded replies, including link beats), `trace-test` (the trace rows), `timing-test` (each visual starts with its sentence), `progress-test` (spoken progress lines), `shown-pdf-smoke` (open-PDF detection), `source-motion-smoke`, `layers-smoke --offline`, `youtube-smoke --offline` (title reading and matching) and `store-test` (hostile ids and paths never leave the note store).
+runs, in order, with no network and no keys: `main-test` (main process with Electron replaced by stand-ins), `fixes-test` (shared F13 requests, cache writes, safe downloads, socket timeouts, cache pruning), `pipeline-test` (the answer pipeline on recorded replies, including link beats), `trace-test` (the trace rows), `timing-test` (each visual starts with its sentence), `progress-test` (spoken progress lines), `shown-pdf-smoke` (open-PDF detection), `source-motion-smoke` (moving-diagram cues, YouTube links), `layers-smoke --offline` (PNG reading, layer decisions), `youtube-smoke --offline` (title reading and matching) and `store-test` (hostile ids and paths never leave the note store).
 
-`npx --no-install electron scripts/overlay-smoke.mjs` loads the real overlay and plays a sample answer. `npm run smoke` is the full end-to-end check: one typed question through the real pipeline, every overlay event recorded and checked; it needs the keys and makes real calls (`npm run smoke -- "How does a heart pump blood?"`).
+`npx --no-install electron scripts/overlay-smoke.mjs` loads the real overlay and plays a sample answer. `node scripts/layers-smoke.mjs` without `--offline` runs the X-ray and exploded layer pipeline against F13 and Gemini (it needs keys and saved exterior drawings in `test_outputs/layers/runs/`). `npm run smoke` is the full end-to-end check: one typed question through the real pipeline, every overlay event recorded and checked; it needs the keys and makes real calls (`npm run smoke -- "How does a heart pump blood?"`).
 
 ## Security
 

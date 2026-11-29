@@ -402,12 +402,11 @@ export async function makeLayers({ subject, request, exteriorPng, exteriorSvg, w
   }));
 }
 
-// A layer's stage times for the trace, without its pictures: edit, F13 redraw, alignment and view check (checkMs
-// is the two checks together), the IoU and the stage that failed. A cached layer ran none of them.
+// A layer's stage times for the trace, without its pictures: edit, F13 redraw, alignment and view check, the IoU
+// and the stage that failed. A cached layer ran none of them.
 function timingOf(t, cached) {
-  const checkMs = t.alignMs != null || t.verifyMs != null ? (t.alignMs ?? 0) + (t.verifyMs ?? 0) : null;
   return {
-    cached, editMs: t.editMs ?? null, drawMs: t.drawMs ?? null, alignMs: t.alignMs ?? null, verifyMs: t.verifyMs ?? null, checkMs,
+    cached, editMs: t.editMs ?? null, drawMs: t.drawMs ?? null, alignMs: t.alignMs ?? null, verifyMs: t.verifyMs ?? null,
     iou: t.iou ?? null, fit: t.fit ?? null, verify: t.verify ?? null, failedAt: t.failedAt ?? null,
   };
 }

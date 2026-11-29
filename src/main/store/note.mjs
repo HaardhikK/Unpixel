@@ -146,8 +146,6 @@ export const summary = (n) => ({ id: n.id, kind: n.kind ?? 'answer', createdAt: 
 // What the embedding of a note is made from.
 export const embeddingText = (n) => [n.question, n.topic, n.userNote, n.answer].filter(Boolean).join('\n');
 
-// Step names carry the asset id ("asset a2"); statistics group them by kind of step.
-export const stepName = (step) => String(step).replace(/\s+a\d+$/i, '');
 
 // The one or two sentences of an answer that share the most words with a question, in their original order.
 export function bestSentences(answer, question, count = 2) {

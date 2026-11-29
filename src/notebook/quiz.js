@@ -354,6 +354,8 @@ export function quizPage({ pool, load, open, leave }) {
   function answer(choice) {
     if (!q || q.answered) return;
     q.answered = true;
+    // Next may be pressed before the delayed marks land; they belong to this question only.
+    const current = q;
     const right = choice === q.name;
     intro.classList.add('gone');
     results.push({ right, name: q.name, id: q.pic.id });
@@ -381,6 +383,7 @@ export function quizPage({ pool, load, open, leave }) {
         shake(chosen);
         // The right one gets the quiz's only pen underline.
         setTimeout(() => {
+          if (q !== current) return;
           correct.classList.add('right');
           sketch(correct.querySelector('.quiz-word'), (w, h) => [[stroke(-1, h + 1, w + 2, h + 0.5, { key: q.name, bow: 1 }), 'sk-pen sk-on']]);
         }, still.matches ? 0 : 380);
@@ -400,7 +403,7 @@ export function quizPage({ pool, load, open, leave }) {
     if (right) {
       sound.confirm();
       reveal();
-    } else setTimeout(() => { if (!gone) reveal(); }, still.matches ? 0 : 420);
+    } else setTimeout(() => { if (!gone && q === current) reveal(); }, still.matches ? 0 : 420);
     live.textContent = right ? `Right, the ${q.name}.` : `That was the ${choice}. This is the ${q.name}.`;
     q.next.classList.add('on');
     q.next.focus({ preventScroll: true });

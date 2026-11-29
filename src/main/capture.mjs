@@ -15,7 +15,7 @@ const hwndOf = (id) => String(id).split(':')[1];
 // Where the companion's face rests: the top centre of the overlay, in device pixels. Only a strip at the very top is
 // sampled: from about 9 CSS px down the overlay draws its own status pill and pills, and the screen stream (unlike a
 // question's grab) shows the overlay.
-export const BACKDROP_REGION = Object.freeze({ width: 96, height: 12 });
+const BACKDROP_REGION = Object.freeze({ width: 96, height: 12 });
 
 // desktopCapturer.getSources stalls the main process for about a second, so it runs once at
 // start (for the source id) and per question only for the window title, never for the frame.

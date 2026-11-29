@@ -577,14 +577,14 @@ export async function answer({ text, frame = null, title = '', sourcePart = null
         Promise.allSettled(mainDelivery ? [mainDelivery.shown] : [])
           .then(() => mainDelivery && within(mainDelivery.done, PARTS_WAIT_MS, null))
           .then(() => {
-          mainSettled = true;
-          settle();
-          if (deferring) {
-            deferring = false;
-            speakBeats(deferred.splice(0));
-          }
-          tryRelease();
-        });
+            mainSettled = true;
+            settle();
+            if (deferring) {
+              deferring = false;
+              speakBeats(deferred.splice(0));
+            }
+            tryRelease();
+          });
       })();
     };
 

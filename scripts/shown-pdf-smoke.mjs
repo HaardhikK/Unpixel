@@ -1,3 +1,5 @@
+// Offline check of open-PDF detection: a PDF is attached only when the viewer's window title is a .pdf file name
+// that matches a file in Downloads, Desktop or Documents (in a temporary folder). Run: node scripts/shown-pdf-smoke.mjs
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, utimes, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';

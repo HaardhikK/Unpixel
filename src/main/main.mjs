@@ -10,7 +10,7 @@ import { clickhouse, DEV, HOTKEYS, keys, MISSING, OFFLINE, OPTIONAL_MISSING, ROO
 import { createFocusKeeper } from './focus.mjs';
 import { log } from './log.mjs';
 import { createOverlay, cursorFeed, emitter, hoverNudge, setInteractive, setTyping } from './overlay.mjs';
-import { createHitTest, validRects } from './hit.mjs';
+import { createHitTest } from './hit.mjs';
 import { listen } from './partners/gradium.mjs';
 import { createNotebook } from './notebook.mjs';
 import { partInfo } from './part-info.mjs';
@@ -32,6 +32,7 @@ const ask = OFFLINE ? askFixture : askLive;
 let overlay = null;
 let capture = null;
 let keeper = null;
+// Held for the life of the app so the tray icon is never garbage-collected.
 let tray = null;
 let store = null;
 let notebook = null;
@@ -433,7 +434,7 @@ function start() {
       },
       'mic-chunk': ({ pcm, recording }) => {
         if (!hearing || hearing.id !== recording) return;
-        if (DEV && hearing && !hearing.chunks++) log('mic: first chunk', pcm.length, 'bytes');
+        if (DEV && !hearing.chunks++) log('mic: first chunk', pcm.length, 'bytes');
         hearing.session.push(pcm);
       },
       'mic-stop': ({ recording }) => {

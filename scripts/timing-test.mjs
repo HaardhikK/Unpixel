@@ -145,7 +145,6 @@ const { createAudio } = await import('../src/overlay/audio.js');
 const { createPlayer } = await import('../src/overlay/player.js');
 
 // Stand-in for the progress voice's speech sessions: same pace as above, its own audio, and it stops on abort.
-const progressChunks = [];
 const progressSpeak = ({ signal }) => {
   const s = new EventEmitter();
   let text = '';

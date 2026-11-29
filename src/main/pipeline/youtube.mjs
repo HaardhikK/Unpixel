@@ -1,8 +1,8 @@
+// A YouTube video in the foreground browser, found from its window title, so Gemini can read the whole video
+// (speech and pictures) instead of one screenshot.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-// A YouTube video in the foreground browser, found from its window title, so Gemini can read the whole video
-// (speech and pictures) instead of one screenshot.
 import { ROOT } from '../config.mjs';
 import { log } from '../log.mjs';
 import { MODELS } from '../models.mjs';

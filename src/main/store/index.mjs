@@ -3,7 +3,7 @@ import { log } from '../log.mjs';
 import { createClickHouse } from '../partners/clickhouse.mjs';
 import { createEmbedder, EMBED_DIMS } from './embed.mjs';
 import { createLocal } from './local.mjs';
-import { bestSentences, cleanUserNote, embeddingText, isNoteId, stepName, summary, tokens, toNote, traceRow, whenText } from './note.mjs';
+import { bestSentences, cleanUserNote, embeddingText, isNoteId, summary, tokens, toNote, traceRow, whenText } from './note.mjs';
 import { DB, ensureSchema } from './schema.mjs';
 import { MODELS } from '../models.mjs';
 
@@ -29,12 +29,6 @@ const capped = (promise, ms, what) => {
 
 const toIso = (ts) => (typeof ts === 'string' ? `${ts.replace(' ', 'T')}Z` : new Date().toISOString());
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-const VALID_TZ = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/;
-const localTz = () => {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return VALID_TZ.test(tz) ? tz : 'UTC';
-};
-const localDay = (iso, tz) => new Date(iso).toLocaleDateString('en-CA', { timeZone: tz });
 // A stored trace row as a ClickHouse `events` row (the row id stays on disk; the table has no column for it).
 const eventRow = (sessionId, r) => ({ session_id: sessionId, step: r.step, partner: r.partner, model: r.model, started_at: r.at, ms: r.ms, status: r.status, detail: r.detail });
 let embedSeq = 0;
@@ -292,78 +286,6 @@ export function createStore({ dir, clickhouse = {}, geminiKey = '' }) {
     return notes.map(({ id: nid, createdAt, question, topic }) => ({ id: nid, createdAt, question, topic }));
   }
 
-  // The last seven days, newest first: [{ day: 'yyyy-mm-dd', count, topics: [{ topic, count }] }] in the local time zone.
-  async function weekly() {
-    const tz = localTz();
-    const { rows } = await read('weekly',
-      async () => ({
-        rows: await ch.query(`
-          SELECT toString(toDate(ts, {tz:String})) AS day, topic, count() AS count
-          FROM ${DB}.sessions FINAL WHERE ts >= now() - INTERVAL 7 DAY
-          GROUP BY day, topic ORDER BY day DESC, count DESC, topic`, { params: { tz } }),
-      }),
-      async () => {
-        const since = Date.now() - 7 * 86_400_000;
-        const by = new Map();
-        for (const s of (await local.list()).filter((n) => Date.parse(n.createdAt) >= since)) {
-          const key = `${localDay(s.createdAt, tz)}\u0000${s.topic}`;
-          by.set(key, (by.get(key) ?? 0) + 1);
-        }
-        return { rows: [...by].map(([key, count]) => ({ day: key.split('\u0000')[0], topic: key.split('\u0000')[1], count })).sort((a, b) => b.day.localeCompare(a.day) || b.count - a.count) };
-      });
-    const days = new Map();
-    for (const r of rows) {
-      const d = days.get(r.day) ?? { day: r.day, count: 0, topics: [] };
-      d.count += r.count;
-      d.topics.push({ topic: r.topic, count: r.count });
-      days.set(r.day, d);
-    }
-    return [...days.values()];
-  }
-
-  // Average time per pipeline step and partner, over every answer ever saved.
-  async function stats() {
-    return read('stats',
-      async () => {
-        const started = Date.now();
-        const [steps, [counts]] = await Promise.all([
-          ch.query(`
-            SELECT replaceRegexpOne(step, '\\\\s+a\\\\d+$', '') AS name, partner, model,
-                   round(avg(ms)) AS avg_ms, count() AS runs, countIf(status != 'ok') AS errors
-            FROM ${DB}.events WHERE ms > 0
-            GROUP BY name, partner, model ORDER BY avg_ms DESC`),
-          ch.query(`SELECT (SELECT count() FROM ${DB}.sessions FINAL) AS notes,
-                           (SELECT countIf(status = 'ready') FROM ${DB}.pictures FINAL) AS pictures,
-                           (SELECT count() FROM ${DB}.events) AS events`),
-        ]);
-        return {
-          ...counts,
-          steps: steps.map((r) => ({ step: r.name, partner: r.partner, model: r.model, avgMs: r.avg_ms, runs: r.runs, errors: r.errors })),
-          queryMs: Date.now() - started,
-        };
-      },
-      async () => {
-        const notes = await local.all();
-        const by = new Map();
-        for (const r of notes.flatMap((n) => n.trace).filter((r) => r.ms > 0)) {
-          const step = stepName(r.step);
-          const key = `${step}\u0000${r.partner}\u0000${r.model}`;
-          const g = by.get(key) ?? { step, partner: r.partner, model: r.model, total: 0, runs: 0, errors: 0 };
-          g.total += r.ms;
-          g.runs++;
-          if (r.status !== 'ok') g.errors++;
-          by.set(key, g);
-        }
-        const steps = [...by.values()].map(({ total, ...g }) => ({ ...g, avgMs: Math.round(total / g.runs) })).sort((a, b) => b.avgMs - a.avgMs);
-        return {
-          notes: notes.length,
-          pictures: notes.reduce((n, x) => n + x.pictures.filter((p) => p.status === 'ready').length, 0),
-          events: notes.reduce((n, x) => n + x.trace.length, 0),
-          steps,
-        };
-      });
-  }
-
   // Earlier notes on the same subject: semantic on ClickHouse, keywords when embedding fails, local keywords offline.
   // `trace(step, partner, model, ms, status, detail)` gets the query embedding and the lookup itself.
   async function recallNotes(question, trace) {
@@ -435,5 +357,5 @@ export function createStore({ dir, clickhouse = {}, geminiKey = '' }) {
     return Promise.allSettled([...pending]);
   };
 
-  return { save, appendEvents, setUserNote, remove, list, get, search, related, weekly, stats, recall, flush, warm: remote };
+  return { save, appendEvents, setUserNote, remove, list, get, search, related, recall, flush, warm: remote };
 }

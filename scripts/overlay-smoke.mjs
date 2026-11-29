@@ -1,3 +1,4 @@
+// Loads the real overlay in a hidden Electron window and plays a bundled sample answer through it (no keys, no network).
 // Run with: npx --no-install electron scripts/overlay-smoke.mjs
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';

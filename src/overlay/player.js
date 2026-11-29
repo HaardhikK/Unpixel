@@ -15,7 +15,7 @@ const NUDGE_MS = 250;
 const beatLength = (beat) => Math.max(1.8, (beat.say || '').length / SELF_CPS) + SELF_PAUSE;
 
 // Plays an answer script: each beat's visual starts when its sentence starts, timed either by `beat`
-// events on the audio clock or by its own clock (about 14 characters a second of `say`). A partial
+// events on the audio clock or by its own clock (about 17 characters a second of `say`). A partial
 // script grows through addBeats() and is closed by scriptEnded(); nothing ends before that.
 export function createPlayer({ script, stage, pen, assets, onEnd, onSpeechDone, captions = null, links = null }) {
   const beats = [];

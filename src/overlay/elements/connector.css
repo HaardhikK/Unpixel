@@ -1,6 +1,5 @@
 /* Connector arrows from connector.js: one full-stage SVG per layer, above the cards, never takes the pointer. */
 .connector-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .connector { color: var(--pen, #23211e); }
-.connector--thick { color: var(--blue-pen, #3b5ba9); }
 .connector--hidden { visibility: hidden; }
 .connector__ink { fill: currentColor; fill-rule: nonzero; stroke: none; }

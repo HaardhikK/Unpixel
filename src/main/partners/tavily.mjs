@@ -121,7 +121,7 @@ export async function research(question, { subject, title, document = false, sig
       [subject ? `how ${subject} works` : `${question} explained simply`, {}],
       [topic, { include_domains: REFERENCE_DOMAINS }],
     ];
-  if (subject && !(document && subject)) queries.push([`${subject} key facts`, {}]);
+  if (subject && !document) queries.push([`${subject} key facts`, {}]);
 
   const settled = await Promise.allSettled(queries.map(([q, opts]) => search(q, { ...opts, signal })));
   if (signal?.aborted) throw signal.reason;

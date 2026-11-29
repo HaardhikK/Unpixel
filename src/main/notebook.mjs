@@ -44,7 +44,7 @@ function noteMeta(note) {
   return { id: note.id, drawings };
 }
 
-// The notebook window and its IPC. `onReplay(id)` replays a saved note on the overlay.
+// `onReplay(id)` replays a saved note on the overlay.
 // `onOpen()` runs just before the window appears (the overlay's face announces it).
 export function createNotebook({ store, onReplay, onOpen = () => {} }) {
   let win = null;

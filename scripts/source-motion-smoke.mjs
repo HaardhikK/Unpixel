@@ -1,3 +1,6 @@
+// Offline checks of the moving-diagram cues (build, focus, signal, teardown), the alternate voice hotkey and explicit
+// YouTube links. Given a PDF path, also checks a tray-chosen PDF's bytes and its page render (page choice simulated).
+// Run: node scripts/source-motion-smoke.mjs [file.pdf]
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { narratedFlow } from '../src/overlay/flow/playback.js';
