@@ -48,7 +48,6 @@ export const voice = Object.freeze({ id: env('GRADIUM_VOICE_ID', 'PS7enm5lVZiIvE
 
 // Note and trace storage; each is used only when its settings are present.
 export const clickhouse = Object.freeze({ url: env('CLICKHOUSE_URL'), user: env('CLICKHOUSE_USER', 'default'), password: env('CLICKHOUSE_PASSWORD') });
-export const qontext = Object.freeze({ key: env('QONTEXT_API_KEY') });
 
 // Settings without which a live answer is impossible; research is optional.
 const REQUIRED = { ESPRESSO_API_KEY: keys.espresso, ESPRESSO_BASE_URL: espresso.baseUrl, GEMINI_API_KEY: keys.gemini, GRADIUM_API_KEY: keys.gradium };

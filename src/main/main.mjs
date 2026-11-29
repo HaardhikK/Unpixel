@@ -6,7 +6,7 @@ import path from 'node:path';
 import { wireBridge } from './bridge.mjs';
 import { createBackdrop } from './backdrop.mjs';
 import { createCapture } from './capture.mjs';
-import { clickhouse, DEV, HOTKEYS, keys, MISSING, OFFLINE, OPTIONAL_MISSING, qontext, ROOT } from './config.mjs';
+import { clickhouse, DEV, HOTKEYS, keys, MISSING, OFFLINE, OPTIONAL_MISSING, ROOT } from './config.mjs';
 import { createFocusKeeper } from './focus.mjs';
 import { log } from './log.mjs';
 import { createOverlay, cursorFeed, emitter, hoverNudge, setInteractive, setTyping } from './overlay.mjs';
@@ -413,7 +413,7 @@ function start() {
     active: () => !overlay.isDestroyed() && overlay.isVisible() && ['idle', 'listening', 'thinking'].includes(state),
   });
   backdrop.start();
-  store = createStore({ dir: path.join(app.getPath('userData'), 'notes'), clickhouse, qontext, geminiKey: keys.gemini });
+  store = createStore({ dir: path.join(app.getPath('userData'), 'notes'), clickhouse, geminiKey: keys.gemini });
   store.warm();
   // Caches are kept to a size, oldest first; half-written files of an interrupted run are removed.
   pruneCache(path.join(ROOT, 'cache')).then((n) => n && log(`cache: ${n} old files removed`), (err) => log('cache pruning failed:', err.message));

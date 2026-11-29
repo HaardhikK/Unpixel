@@ -1,7 +1,6 @@
-// Notes: saved on disk, mirrored to ClickHouse (with embeddings) and Qontext, read back for the notebook and recall.
+// Notes: saved on disk, mirrored to ClickHouse (with embeddings), read back for the notebook and recall.
 import { log } from '../log.mjs';
 import { createClickHouse } from '../partners/clickhouse.mjs';
-import { createQontext } from '../partners/qontext.mjs';
 import { createEmbedder, EMBED_DIMS } from './embed.mjs';
 import { createLocal } from './local.mjs';
 import { bestSentences, cleanUserNote, embeddingText, isNoteId, stepName, summary, tokens, toNote, traceRow, whenText } from './note.mjs';
@@ -40,12 +39,11 @@ const localDay = (iso, tz) => new Date(iso).toLocaleDateString('en-CA', { timeZo
 const eventRow = (sessionId, r) => ({ session_id: sessionId, step: r.step, partner: r.partner, model: r.model, started_at: r.at, ms: r.ms, status: r.status, detail: r.detail });
 let embedSeq = 0;
 
-// Notes on disk always; ClickHouse (with embeddings) and Qontext in the background when configured.
+// Notes on disk always; ClickHouse (with embeddings) in the background when configured.
 // Reads prefer ClickHouse and fall back to the notes on disk.
-export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = '' }) {
+export function createStore({ dir, clickhouse = {}, geminiKey = '' }) {
   const local = createLocal(dir);
   const ch = createClickHouse(clickhouse);
-  const qx = createQontext(qontext);
   const embedder = createEmbedder({ key: geminiKey });
   const pending = new Set();
   const reembeds = new Map();
@@ -144,7 +142,6 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
     if (removed.has(note.id)) return summary(note);
     const added = await local.save(note, files);
     background('clickhouse save', () => pushToClickHouse(note, files, added));
-    if (qx.configured) background('qontext note', () => qx.writeNote(note));
     return summary(note);
   }
 
@@ -395,32 +392,12 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
     return { notes: hits, how: 'keywords' };
   }
 
-  async function qontextPassages(question, trace) {
-    const t = Date.now();
-    try {
-      const found = await qx.search(question, 4);
-      trace('recall', 'qontext', 'search', Date.now() - t, 'ok', JSON.stringify({ how: 'qontext', hits: found.length }));
-      return found.map((p) => {
-        const date = p.path.match(/\d{4}-\d{2}-\d{2}/)?.[0];
-        const name = p.path.split('/').pop().replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/-/g, ' ');
-        return `${name}${date ? `, ${whenText(date)}` : ''}: ${p.text}`;
-      });
-    } catch (err) {
-      log('qontext recall failed:', err.message);
-      trace('recall', 'qontext', 'search', Date.now() - t, 'error', JSON.stringify({ error: String(err.message).slice(0, 120) }));
-      return [];
-    }
-  }
-
   // Short passages from earlier notes for the planner: topic, when, the question and its most relevant sentences.
   // `trace` (trace.mjs) records the embedding and the lookup with the question's other steps.
   async function recall(question, { trace = () => {} } = {}) {
     if (!tokens(question).length) return [];
-    let items = qx.configured ? await qontextPassages(question, trace) : [];
-    if (!items.length) {
-      const { notes } = await recallNotes(question, trace);
-      items = notes.map((n) => `"${n.topic}", ${whenText(n.createdAt)}: asked "${n.question}"; learned: ${bestSentences(n.answer, question)}`);
-    }
+    const { notes } = await recallNotes(question, trace);
+    const items = notes.map((n) => `"${n.topic}", ${whenText(n.createdAt)}: asked "${n.question}"; learned: ${bestSentences(n.answer, question)}`);
     const out = [];
     let used = 0;
     for (const item of items) {
@@ -433,8 +410,8 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
   }
 
   // Deletes a note: on disk at once (file, pictures, index entry); its ClickHouse rows by lightweight deletes in the
-  // background, one parameterised statement per table (a failure is logged and the local delete stands). Qontext
-  // has no per-note delete here, so nothing is sent there. Resolves true if the note was on disk.
+  // background, one parameterised statement per table (a failure is logged and the local delete stands).
+  // Resolves true if the note was on disk.
   async function remove(id) {
     if (!isNoteId(id)) return false;
     const had = await local.remove(id);

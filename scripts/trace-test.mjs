@@ -44,7 +44,7 @@ const STUBS = {
   '/main/config.mjs': stub(`export const ROOT = ${JSON.stringify(TMP)}; export const DEV = false; export const OFFLINE = false;
 export const keys = { gemini: 'test', tavily: 'test', espresso: 'test', gradium: 'test' };
 export const espresso = { baseUrl: '', model: 'espresso-test' }; export const voice = { id: 'v' };
-export const clickhouse = {}; export const qontext = {}; export const MISSING = []; export const OPTIONAL_MISSING = []; export const HOTKEYS = {}; export const CAPTURE = {};`),
+export const clickhouse = {}; export const MISSING = []; export const OPTIONAL_MISSING = []; export const HOTKEYS = {}; export const CAPTURE = {};`),
   '/partners/gemini.mjs': stub(`export const mimeOf = (b) => (b?.[0] === 0x89 ? 'image/png' : b?.[0] === 0xff ? 'image/jpeg' : null);
 export const imagePart = (b) => ({ inlineData: { mimeType: mimeOf(b) ?? 'image/jpeg', data: '' } });
 export const decide = (...a) => ${S}.decide(...a);

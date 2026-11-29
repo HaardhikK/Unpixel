@@ -4,6 +4,30 @@ A desktop learning companion for Windows that explains what is on your screen, a
 
 Press a hotkey over anything you are reading or watching: a web page, a PDF of a paper, a YouTube video. Ask by voice or by typing. Unpixel looks at your screen, researches, and explains aloud while paper cards build the explanation beside it: a title, a few short points, and pictures that draw themselves in step with the voice. Hover a picture to name its parts, look inside it through a glass lens, pull it apart, and click a part for a short note. Every answer is saved in a paper-and-pencil notebook.
 
+## How it uses each partner
+
+Most of the work went into optimisation: every model was chosen by measurement, independent steps run in parallel, and every step before the first sound has a time limit. F13 sits at the centre of that pipeline. Every picture shown is F13's, and the rest of the pipeline exists to give it a good request quickly and to use the named parts it returns.
+
+| Partner | What it does in Unpixel |
+|---|---|
+| **F13 Espresso** | Draws every picture shown: an SVG with named parts plus an aligned shaded PNG. Three routes: from words (charts in about 2 s); from a reference image (a Wikipedia or Wikimedia photo found by Tavily, or a generated reference); from the screen (a figure cropped out of a local PDF and redrawn with every block named). Also draws the X-ray and exploded layers. |
+| **Gemini** | `gemini-decision-1` makes every judgement: explanation or picture only; whether the question points at the screen; realistic or diagram for each picture; whether a picture really shows the requested thing; whether each label is a real part (wrong labels are dropped); whether an object has an inside worth an X-ray, whether it comes apart and along which axis, and whether the picture is already a cutaway; whether a reference photo is usable. `gemini-3.8-flash` writes every answer, streamed. `gemini-4-hydrogen` reads the screen to find what "this" is. An image model makes reference pictures and the cutaway and exploded edits, which are never shown: F13 redraws them. Gemini also watches a YouTube video found by its title and embeds notes for recall. |
+| **Tavily** | Three or four searches in parallel (overview, how it works, one limited to reference sites); image search limited to reference sites for F13 references; the YouTube video in front, by window title; a paper's abstract, by its title. |
+| **Gradium** | Speech to text for the question. Text to speech with a timestamp for every word, used to show each picture part on the word that names it and to drive the captions. Spoken progress lines while thinking. |
+| **ClickHouse** | Four tables: `sessions`, `events` (one row per pipeline step with partner, model and time), `pictures`, `user_notes`. Recall of related earlier notes by embedding similarity; the notebook's search and related notes. |
+| **Aikido** | Scans the public repository. One high-severity finding (a file path in the note store) was fixed with a path guard and tests; the scan is now clean. |
+
+### Speed and accuracy, measured
+
+- **Models compared before choosing.** Gemini 4 Neon took 84 to 90 s to plan an answer in real runs, so it was removed from the answer path. `gemini-3.8-flash` produced its first two sentences in about 4.3 to 4.6 s against 7.7 to 9.3 s for `gemini-4-hydrogen` at similar quality, so flash writes the answer and hydrogen reads the screen.
+- **A decision model for every judgement.** `gemini-decision-1` answers in about 0.2 to 0.8 s; a general model took about 2.3 s for the same routing. The picture check moved from a general model (3.6 to 17.5 s) to the decision model (about 0.5 to 1.7 s).
+- **References make F13 faster and truer.** A picture from a reference image took 9 to 15 s against 17 to 24 s from words, and is far more faithful.
+- **F13 in parallel.** Up to three requests at once, 0.6 s apart: three pictures in 19.9 s instead of 36.6 s one after another. The labelled copy is fetched separately (about 3 s) after the first PNG, so the picture appears sooner. Everything F13 draws is cached on disk by request.
+- **Layers that line up.** For the X-ray and exploded views, Gemini edits the exterior, F13 redraws it, and the interior is checked against the exterior by silhouette overlap (turbofan 0.96, heart 0.93). A layer that does not line up is dropped.
+- **Speech starts early.** The plan is streamed, so speech needs only the first two sentences (and the main picture), not the whole answer; Gradium takes about 0.1 s from text to first audio. Every step on the way to the first sound has a time limit (`src/main/timing.mjs`).
+- **Research in parallel.** Tavily's three or four searches take about 1.7 s in total.
+- **A smooth overlay.** The diagram engine's start-up went from about 1.16 s blocking to under 10 ms; picture arrival stalls from 220 to 270 ms to under 35 ms; the X-ray layer arrival stall from 412 ms to under 60 ms.
+
 ## Why vector pictures matter here
 
 Every picture Unpixel shows is drawn by F13 Espresso. Espresso returns SVG in which each part of the object is a separate, named shape (for a turbofan: fan, compressor, combustion chamber, turbine, nozzle). A flat image is one block of pixels; this is a picture whose parts the app can address one by one. That is what makes the following possible:
@@ -38,23 +62,22 @@ All time limits live in `src/main/timing.mjs`. A limit that runs out never fails
 6. **Speak** (`pipeline/ask.mjs`, `pipeline/speak.mjs`). Speech starts once two beats have passed their checks and the main picture is on screen (and its part names are in, up to 3.5 s more). The wait is capped at 20 s for a drawing (6 s for a chart) after the first beats, and at 14 s after the question. Gradium speaks the beats and returns word timings.
 7. **Play** (`src/overlay/player.js`). Each visual starts with its sentence, on the audio clock.
 8. **Layers** (`pipeline/layers.mjs`). After the answer's pictures are done, Gemini decides whether the main drawing gets an interior and an exploded view. For each yes, Gemini edits the reference, F13 redraws it with part names, and the result is checked for subject, view and alignment.
-9. **Save** (`store/index.mjs`). The note is written to disk, then to ClickHouse and Qontext in the background, and saved again when its layers arrive.
+9. **Save** (`store/index.mjs`). The note is written to disk, then to ClickHouse in the background, and saved again when its layers arrive.
 
 **What is attached.** A pasted YouTube link, or the YouTube video in the foreground browser: a window title ending in " - YouTube" is searched with Tavily (2.5 s) and a result whose title closely matches is sent to Gemini by its link; the screenshot is kept. An open PDF only when the viewer's window title is a real file name ending in `.pdf` that exactly matches a file in Downloads, Desktop or Documents (up to 12 MiB); no file is opened to read its title, and nothing is sent when unsure. The tray can also attach a chosen PDF, MP4 or WebM file.
 
 **The trace.** Each step writes one row (step, partner, model, milliseconds, status, detail), kept with the note and in ClickHouse. Step names: `listen`, `route`, `identify`, `screen figure`, `draft`, `draw plan`, `refers to`, `video search`, `video`, `paper page`, `paper render`, `research`, `recall`, `embed query`, `recall used`, `reference`, `vet`, `asset <id>`, `check <id>`, `labelled <id>`, `label check <id>`, `plan`, `first beats`, `speech start`, `validate`, `script`, `progress`, `progress lines`, `speak`, `speech`, `answer`, `layers`, `layer <interior|exploded>`, `layer edit|draw|align|verify <layer>`, `embed note`.
 
-## Partner technologies
+## Partner code
 
-| Partner | What it does in Unpixel | Where in the code |
-|---|---|---|
-| **F13 Espresso** | Draws every picture shown: labelled drawings, shaded PNGs with matching SVG, photo cards, charts and maps, redrawn screen figures, interior and exploded layers. | `src/main/partners/espresso.mjs`, `src/main/pipeline/answer.mjs`, `src/main/pipeline/layers.mjs` |
-| **Google Gemini** | `gemini-decision-1`: routing, picture and label checks, realistic-or-chart checks, reference checks, layer decisions. `gemini-3.8-flash`: plans every answer (streamed), drafts the main drawing, plans picture-only answers, watches YouTube videos, writes part notes. `gemini-4-hydrogen`: reads the screen and finds figures; picks a PDF's relevant page. `gemini-3.1-flash-lite-image`: reference pictures and the cutaway and exploded edits. `gemini-embedding-2`: note embeddings for recall. | `src/main/models.mjs`, `src/main/partners/gemini.mjs`, `src/main/pipeline/route.mjs`, `src/main/pipeline/check.mjs`, `src/main/store/embed.mjs` |
-| **Tavily** | Web searches for facts; reference photo search; finding the YouTube video in front by its title. | `src/main/partners/tavily.mjs`, `src/main/pipeline/reference.mjs`, `src/main/pipeline/youtube.mjs` |
-| **Gradium** | Speech to text with end-of-turn detection; text to speech with word timings for answers, captions and progress lines. | `src/main/partners/gradium.mjs`, `src/main/pipeline/speak.mjs`, `src/main/pipeline/progress.mjs` |
-| **ClickHouse** | Memory in database `unpixel`: `sessions` (question, title, answer, topic, script, sources, embedding), `events` (the trace), `pictures` (requests and SVGs), `user_notes`. The notebook's list, search and related notes (cosine distance on embeddings) read from it when configured; new questions recall earlier notes by meaning. | `src/main/partners/clickhouse.mjs`, `src/main/store/schema.mjs`, `src/main/store/index.mjs` |
-| **Aikido Security** | Scans the public repository (see Security). | |
-| **Qontext** (optional) | With a key, each note is also written as Markdown to a `/learning` folder, and recall searches those notes first. | `src/main/partners/qontext.mjs`, `src/main/store/index.mjs` |
+| Partner | Where in the code |
+|---|---|
+| F13 Espresso | `src/main/partners/espresso.mjs`, `src/main/pipeline/answer.mjs`, `src/main/pipeline/layers.mjs` |
+| Gemini | `src/main/models.mjs` (which model does which job), `src/main/partners/gemini.mjs`, `src/main/pipeline/route.mjs`, `src/main/pipeline/check.mjs`, `src/main/store/embed.mjs` |
+| Tavily | `src/main/partners/tavily.mjs`, `src/main/pipeline/reference.mjs`, `src/main/pipeline/youtube.mjs` |
+| Gradium | `src/main/partners/gradium.mjs`, `src/main/pipeline/speak.mjs`, `src/main/pipeline/progress.mjs` |
+| ClickHouse | `src/main/partners/clickhouse.mjs`, `src/main/store/schema.mjs`, `src/main/store/index.mjs` (database `unpixel`) |
+| Aikido | Scans the public repository (see Security). |
 
 Other parts: Electron 45, `ws` for the speech sockets, DOMPurify (vendored), the Kalam font. No bundler, no framework: ES modules and plain CSS.
 
@@ -67,7 +90,7 @@ Other parts: Electron 45, `ws` for the speech sockets, DOMPurify (vendored), the
 **Prerequisites**
 
 - Windows 10 or 11, Node.js with npm.
-- Keys for F13 Espresso (key and base URL), Google AI Studio (Gemini) and Gradium. Tavily, ClickHouse and Qontext are optional.
+- Keys for F13 Espresso (key and base URL), Google AI Studio (Gemini) and Gradium. Tavily and ClickHouse are optional.
 - A microphone for spoken questions. Typed questions work without one.
 
 **Install and configure**
@@ -91,7 +114,6 @@ Fill in `.env`. Environment variables of the same name take precedence.
 | `CLICKHOUSE_URL` | no | HTTPS endpoint of a ClickHouse service. |
 | `CLICKHOUSE_USER` | no | Default `default`. |
 | `CLICKHOUSE_PASSWORD` | no | ClickHouse is used only when URL and password are both set. |
-| `QONTEXT_API_KEY` | no | Turns on Qontext notes and recall. |
 
 Without the four required values, Unpixel starts in sample mode: typed questions are answered from bundled sample answers, with no network calls. `npm start -- --fixture` forces this mode.
 
@@ -180,7 +202,6 @@ Nothing is sent while Unpixel is idle. When you ask a question:
 | F13 Espresso | The picture request in words, plus a reference picture or the figure cropped from your screen. Never the whole screenshot. | For each picture. |
 | Gradium | The text to be spoken; microphone audio while you speak. | Every answer; spoken questions only. |
 | ClickHouse | Saved notes, picture SVGs, the trace, your own notes. | After each answer, when configured. |
-| Qontext | The note as Markdown; your question for recall. | When a key is set. |
 
 The overlay is hidden from the screenshot unless an answer is still on screen. Notes and caches stay on your machine.
 
