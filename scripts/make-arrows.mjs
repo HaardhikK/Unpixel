@@ -1,6 +1,6 @@
 // Asks F13 for single hand-drawn arrows, one request at a time, and keeps every raw answer in test_outputs/arrows/.
 // Usage: node scripts/make-arrows.mjs [index ...]   (no index: every request without a saved record)
-// The cleaned assets in assets/arrows/ are made from these answers by scripts/arrows-clean.html.
+// The cleaned assets in assets/arrows/ are made from these answers by scripts/clean-arrows.mjs.
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

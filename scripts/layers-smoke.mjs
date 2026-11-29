@@ -22,7 +22,7 @@ assert.deepEqual([back.width, back.height, back.channels], [3, 2, 3]);
 assert.deepEqual([...back.data], [255, 0, 0, 0, 255, 0, 0, 0, 255, 9, 9, 9, 200, 200, 200, 255, 255, 255]);
 assert.throws(() => L.decodePng(Buffer.from('not a png at all, definitely not')), /not a PNG/);
 if (existsSync(RUNS)) {
-  // Aligned cutaways from the earlier experiment pass; a cutaway drawn from words alone and an exploded view do not.
+  // Saved runs, when present locally: aligned cutaways line up; a cutaway drawn from words alone and an exploded view do not.
   assert.ok(iou('turbofan_ext', 'tf_int_G') > 0.9);
   assert.ok(iou('carengine_ext', 'car_int_G') > 0.95);
   assert.ok(iou('heart_ext', 'heart_int_G') > 0.88);

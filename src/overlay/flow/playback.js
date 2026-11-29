@@ -1,4 +1,4 @@
-// Translate spoken cues into the same motion primitives as the standalone diagram viewer.
+// Translate spoken cues into the same motion primitives as the diagram demo page (flow/demo.html).
 export function narratedFlow(flow) {
   let active = true;
   let tour = -1;

@@ -177,7 +177,7 @@ npm test
 
 runs, in order, with no network and no keys: `main-test` (main process with Electron replaced by stand-ins), `fixes-test` (shared F13 requests, cache writes, safe downloads, socket timeouts, cache pruning), `pipeline-test` (the answer pipeline on recorded replies, including link beats), `trace-test` (the trace rows), `timing-test` (each visual starts with its sentence), `progress-test` (spoken progress lines), `shown-pdf-smoke` (open-PDF detection), `source-motion-smoke`, `layers-smoke --offline`, `youtube-smoke --offline` (title reading and matching) and `store-test` (hostile ids and paths never leave the note store).
 
-`npx --no-install electron scripts/overlay-smoke.mjs` loads the real overlay and plays a sample answer. `npm run smoke` is the live end-to-end check: one typed question through the real pipeline, every overlay event recorded and checked; it needs the keys and makes real calls (`npm run smoke -- "How does a heart pump blood?"`).
+`npx --no-install electron scripts/overlay-smoke.mjs` loads the real overlay and plays a sample answer. `npm run smoke` is the full end-to-end check: one typed question through the real pipeline, every overlay event recorded and checked; it needs the keys and makes real calls (`npm run smoke -- "How does a heart pump blood?"`).
 
 ## Security
 
@@ -208,7 +208,7 @@ The overlay is hidden from the screenshot unless an answer is still on screen. N
 ## Limits
 
 - Windows only, primary display only.
-- A live answer needs F13 Espresso, Gemini and Gradium keys.
+- Answers beyond the bundled samples need F13 Espresso, Gemini and Gradium keys.
 - First sound usually takes about 9 to 14 seconds, longer when the picture service is slow.
 - Pictures are generated and can be wrong, including their part names. Checks catch some errors, not all.
 - The X-ray and take-apart views appear only for subjects judged to have insides or separable parts, and arrive a little after the answer.

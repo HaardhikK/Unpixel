@@ -27,7 +27,7 @@ function spoken(...cards) {
   return { script: { beats }, answer: beats.map((b) => b.say).join(' ') };
 }
 
-// The jet's real X-ray and take-apart views, saved with its note the way a live answer saves them.
+// The jet's real X-ray and take-apart views, saved with its note the way a real answer saves them.
 const layer = async (name) => ({
   svg: await fetch(`${ASSETS}turbofan_${name}.svg`).then((r) => r.text()),
   png: `${ASSETS}turbofan_${name}.webp`,
