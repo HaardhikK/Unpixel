@@ -5,34 +5,30 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Notebook</title>
-<link rel="icon" href="../../assets/icons/unpixel-32.png">
+<link rel="icon" href="../../assets/icons/unpixel.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/icons/unpixel-32.png" sizes="32x32" type="image/png">
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="notebook.css">
 <link rel="stylesheet" href="../overlay/flow/flow.css">
 <script src="../overlay/vendor/purify.min.js"></script>
 <script type="module" src="notebook.js"></script>
 </head>
-<body>
+<body class="paper">
 <aside class="index">
-  <input id="search" class="search" type="search" placeholder="search" autocomplete="off" spellcheck="false" aria-label="Search notes">
+  <div class="mark"><span class="face" id="face" aria-hidden="true"><i></i><i></i></span><span class="word">notebook</span></div>
+  <div class="search-wrap"><input id="search" class="search" type="search" placeholder="search" autocomplete="off" spellcheck="false" aria-label="Search notes"></div>
   <div id="entries" class="entries"></div>
   <div class="bar">
-    <details id="views" class="views">
-      <summary aria-label="Order notes">···</summary>
-      <div class="menu">
-        <button type="button" data-view="newest" aria-pressed="true">newest first</button>
-        <button type="button" data-view="oldest" aria-pressed="false">oldest first</button>
-        <button type="button" data-view="topic" aria-pressed="false">by topic</button>
-        <button type="button" data-view="pictures" aria-pressed="false">pictures first</button>
-        <button type="button" data-view="activity" aria-pressed="false" class="later">activity</button>
-      </div>
-    </details>
-    <button type="button" id="quiz" class="quiz-pill" hidden>quiz</button>
+    <div id="sort" class="sort" role="radiogroup" aria-label="Order notes">
+      <span class="thumb" aria-hidden="true"></span>
+      <button type="button" role="radio" data-order="date" aria-checked="true">by date</button>
+      <button type="button" role="radio" data-order="topic" aria-checked="false">by topic</button>
+    </div>
+    <span id="quiz-slot"></span>
   </div>
 </aside>
 <main class="pane">
-  <div class="sheet">
-    <div id="page" class="page" tabindex="-1"></div>
-  </div>
+  <div id="page" class="page" tabindex="-1"></div>
 </main>
 </body>
 </html>

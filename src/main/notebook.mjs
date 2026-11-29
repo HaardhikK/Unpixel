@@ -1,5 +1,5 @@
 // The notebook window and its IPC.
-import { BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEV } from './config.mjs';
@@ -10,7 +10,11 @@ import { isNoteId } from './store/note.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PAGE = `${ORIGIN}/src/notebook/index.html`;
-const PAPER = '#f8f8f9';
+const PAPER = '#f6efe1';
+// The window fades in when shown and out before it hides (opacity stepped from main, ~60 Hz).
+const FADE_IN_MS = 160;
+const FADE_OUT_MS = 120;
+const FADE_STEP_MS = 16;
 const ICON = path.join(here, '..', '..', 'assets', 'icons', 'unpixel.ico');
 
 const text = (v, max) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
@@ -25,26 +29,27 @@ const webUrl = (v) => {
   }
 };
 
-// What the list cannot tell without opening a note: how many pictures it holds and the named parts
-// of its drawings (sorting by pictures, the quiz). Each note is opened once, newest first, a few at
+// What the list cannot tell without opening a note: the named parts of its drawings (for the quiz). Each note is opened once, newest first, a few at
 // a time, and kept until a note changes.
 const META_NOTES = 120;
 const META_AT_ONCE = 4;
 function noteMeta(note) {
-  const ready = (note?.pictures ?? []).filter((p) => p.status === 'ready');
-  const drawings = ready
-    .filter((p) => !p.photo && (p.kind ?? 'drawing') === 'drawing' && typeof p.svg === 'string' && p.svg)
+  const drawings = (note?.pictures ?? [])
+    .filter((p) => p.status === 'ready' && !p.photo && (p.kind ?? 'drawing') === 'drawing' && typeof p.svg === 'string' && p.svg)
     .map((p) => {
       const drop = new Set((p.dropLabels ?? []).map((n) => String(n).toLowerCase()));
       return { asset: p.asset, parts: (p.parts ?? []).filter((n) => !drop.has(String(n).toLowerCase())) };
     })
     .filter((d) => d.parts.length);
-  return { id: note.id, pictures: ready.length, drawings };
+  return { id: note.id, drawings };
 }
 
 // The notebook window and its IPC. `onReplay(id)` replays a saved note on the overlay.
-export function createNotebook({ store, onReplay }) {
+// `onOpen()` runs just before the window appears (the overlay's face announces it).
+export function createNotebook({ store, onReplay, onOpen = () => {} }) {
   let win = null;
+  let quitting = false;
+  app.on('before-quit', () => { quitting = true; });
   const metas = new Map();
   async function meta() {
     const ids = (await store.list({ limit: 500 })).slice(0, META_NOTES).map((n) => n.id);
@@ -66,8 +71,6 @@ export function createNotebook({ store, onReplay }) {
     get: (v) => (id(v) ? store.get(v) : null),
     search: (v) => (text(v, 200) ? store.search(v) : store.list({ limit: 500 })),
     related: (v) => (id(v) ? store.related(v) : []),
-    weekly: () => store.weekly(),
-    stats: () => store.stats(),
     meta,
     'set-note': (v) => (id(v?.id) && typeof v.text === 'string' ? store.setUserNote(v.id, v.text) : false),
     // The small note on a clicked part of a saved picture, from the same call the overlay uses.
@@ -91,7 +94,7 @@ export function createNotebook({ store, onReplay }) {
     // The notebook steps aside so the replay plays over the screen; the hotkey or tray brings it back.
     replay: (v) => {
       if (!id(v)) return;
-      win.hide();
+      hide();
       onReplay(v);
     },
     open: (v) => webUrl(v) && shell.openExternal(webUrl(v)),
@@ -103,12 +106,37 @@ export function createNotebook({ store, onReplay }) {
     });
   }
 
+  // Opacity toward `to` over `ms`; a newer fade replaces a running one, so rapid toggling stays right.
+  let fade = 0;
+  function fadeTo(to, ms, done) {
+    clearInterval(fade);
+    const from = win.getOpacity(), t0 = Date.now();
+    fade = setInterval(() => {
+      if (!win || win.isDestroyed()) { clearInterval(fade); fade = 0; return; }
+      const k = Math.min(1, (Date.now() - t0) / ms);
+      win.setOpacity(from + (to - from) * (to > from ? 1 - (1 - k) ** 2 : k * k));
+      if (k < 1) return;
+      clearInterval(fade);
+      fade = 0;
+      done?.();
+    }, FADE_STEP_MS);
+  }
+  function hide() {
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    fadeTo(0, FADE_OUT_MS, () => win.hide());
+  }
+
   function open() {
+    try { onOpen(); } catch (err) { log('notebook: open notice failed:', err.message); }
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore();
+      // Shown and focused at once (typing works immediately); only its opacity eases in.
+      if (!win.isVisible()) win.setOpacity(0);
       win.show();
       win.focus();
       win.webContents.focus();
+      win.webContents.send('notebook:shown');
+      fadeTo(1, FADE_IN_MS);
       return win;
     }
     win = new BrowserWindow({
@@ -118,7 +146,9 @@ export function createNotebook({ store, onReplay }) {
       minHeight: 480,
       // Shown at once, while the key press or click that opened it still lets Windows hand over the
       // foreground; shown later (on ready-to-show) it is drawn on top but keystrokes stay with the previous app.
+      // It starts see-through and fades in once the page has drawn.
       show: true,
+      opacity: 0,
       title: 'Notebook',
       icon: ICON,
       backgroundColor: PAPER,
@@ -135,9 +165,18 @@ export function createNotebook({ store, onReplay }) {
     });
     win.removeMenu();
     win.focus();
-    win.webContents.once('did-finish-load', () => win.webContents.focus());
+    const reveal = () => { if (win && !win.isDestroyed() && win.isVisible() && win.getOpacity() < 1 && !fade) fadeTo(1, FADE_IN_MS); };
+    win.once('ready-to-show', reveal);
+    win.webContents.once('did-finish-load', () => { win.webContents.focus(); reveal(); });
+    setTimeout(reveal, 700);
     if (DEV) win.webContents.on('console-message', (e) => log(`[notebook ${e.level}] ${e.message}`));
-    win.on('closed', () => (win = null));
+    // Closing hides it after a short fade, so the next opening is instant; quitting really closes it.
+    win.on('close', (e) => {
+      if (quitting) return;
+      e.preventDefault();
+      hide();
+    });
+    win.on('closed', () => { clearInterval(fade); win = null; });
     win.loadURL(PAGE);
     return win;
   }

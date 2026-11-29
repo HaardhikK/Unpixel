@@ -163,23 +163,8 @@ window.notebook = Object.freeze({
   related: (id) => later((RELATED[id] ?? []).map((r) => summary(byId(r)))),
   meta: () => later(NOTES.map((n) => {
     const ready = n.pictures.filter((p) => p.status === 'ready');
-    return { id: n.id, pictures: ready.length, drawings: ready.filter((p) => p.parts?.length).map((p) => ({ asset: p.asset, parts: p.parts.filter((x) => !(p.dropLabels ?? []).includes(x)) })) };
+    return { id: n.id, drawings: ready.filter((p) => p.parts?.length).map((p) => ({ asset: p.asset, parts: p.parts.filter((x) => !(p.dropLabels ?? []).includes(x)) })) };
   })),
-  weekly: () => later(!NOTES.length ? [] : [
-    { day: NOTES[0].createdAt.slice(0, 10), topics: [{ topic: 'how a jet engine works' }, { topic: 'how bees make honey' }, { topic: 'falcon 9' }] },
-    { day: NOTES[3].createdAt.slice(0, 10), topics: [{ topic: 'rocket staging' }] },
-    { day: NOTES[4].createdAt.slice(0, 10), topics: [{ topic: 'berlin wall' }] },
-  ]),
-  stats: () => later({
-    notes: NOTES.length, pictures: 7,
-    steps: [
-      { step: 'asset', partner: 'espresso', model: 'espresso', avgMs: 5180, runs: 6 },
-      { step: 'plan', partner: 'gemini', model: 'gemini-3.8-flash', avgMs: 4210, runs: 5 },
-      { step: 'research', partner: 'tavily', model: 'basic', avgMs: 1380, runs: 5 },
-      { step: 'speak', partner: 'gradium', model: 'default', avgMs: 610, runs: 5 },
-      { step: 'route', partner: 'gemini', model: 'gemini-decision-1', avgMs: 452, runs: 5 },
-    ],
-  }),
   setNote: (id, text) => {
     const note = byId(id);
     if (note) note.userNote = text;

@@ -1,5 +1,6 @@
 import { el } from './dom.js';
-import { count, dayName, duration, host, partnerLabel, stepLabel } from './format.js';
+import { host } from './format.js';
+import { annotation, arrow, inkButton, path, roughRect, sketch, svg } from './sketch.js';
 import { createPicture } from '../overlay/elements/picture.js';
 import { narrationText } from './narration.js';
 
@@ -39,12 +40,25 @@ function cutout(img) {
 }
 
 // A photo on the page: a cutout stands frameless with a soft shadow, a full picture is a plain rounded
-// one with a hairline edge; the caption sits beneath either.
+// one; the caption sits beneath either.
 function photo(src, name) {
   const img = el('img', { src, alt: name, decoding: 'async' });
   const figure = el('figure', { class: 'photo' }, img, el('figcaption', {}, name));
   img.decode().then(() => figure.classList.add(cutout(img) ? 'cut' : 'full'), () => figure.remove());
   return figure;
+}
+
+// The first drawing that can be looked inside gets one handwritten pointer to it, until the learner
+// has tried it once.
+let lookedInside = false;
+function lookInside(box) {
+  if (lookedInside || box.querySelector('.ann')) return;
+  const note = annotation('hover to look inside', { cls: 'ann-look', box: [46, 30], from: [44, 6], to: [5, 27], bend: 0.3 });
+  box.append(note);
+  box.addEventListener('pointerenter', () => {
+    lookedInside = true;
+    note.classList.add('gone');
+  }, { once: true });
 }
 
 // Each ready picture by asset id, in order. Photos are captioned as the voice captioned them.
@@ -61,12 +75,17 @@ function pictures(note, mounts, life) {
       out.set(p.asset, photo(png, name));
     } else if (typeof p.svg === 'string' && p.svg) {
       // Shown finished at once; its saved X-ray and take-apart views come with it.
+      const layers = layersOf(p);
       const picture = createPicture({ kind: p.kind, diagramFigure: p.figure, width: PICTURE_W, maxHeight: note.kind === 'picture' ? ONLY_PICTURE_H : PICTURE_H, pen: null, complete: true });
       mounts.push(async () => {
-        const reveal = await picture.setSvg(p.svg, p.dropLabels ?? [], png, p.pngViewBox ?? '', layersOf(p));
-        if (!reveal) return;
-        if (life.left) return reveal.stop();
-        life.stops.push(() => reveal.stop());
+        const reveal = await picture.setSvg(p.svg, p.dropLabels ?? [], png, p.pngViewBox ?? '', layers);
+        if (life.left) return reveal?.stop();
+        if (layers?.interior && !life.hinted) {
+          life.hinted = true;
+          const box = picture.root.querySelector('.pic-box');
+          if (box) lookInside(box);
+        }
+        if (reveal) life.stops.push(() => reveal.stop());
       });
       out.set(p.asset, picture.root);
     } else if (png) {
@@ -101,22 +120,36 @@ function ownNotes(note, save) {
   return { area, flush };
 }
 
+// A small pen arrow pointing up and out: the link leaves the notebook.
+function outArrow(key) {
+  const mark = svg({ class: 'out', viewBox: '0 0 10 10', width: 10, height: 10 });
+  mark.append(...arrow(1.5, 8.5, 8.5, 1.5, { key, bend: 0.12 }).map((d) => path(d, 'sk-pen')));
+  return mark;
+}
+
+// A source the answer was built from: a small pencil-outlined chip that opens the page.
+function sourceChip(s, open) {
+  const chip = el('button', { type: 'button', class: 'chip', title: s.url, onclick: () => open(s.url) },
+    el('span', {}, s.title || host(s.url)), outArrow(s.url));
+  sketch(chip, (w, h) => roughRect(w, h, { r: 5, key: s.url, wobble: 0.7 }).map((d, i) => [d, i ? 'sk-pencil sk-light' : 'sk-pencil']));
+  return chip;
+}
+
 // Where the answer came from and what it connects to, kept small at the foot of the note.
 function footer(note, related, open, show) {
-  const sources = (note.sources ?? []).map((s) =>
-    el('button', { type: 'button', class: 'chip', title: s.url, onclick: () => open(s.url) }, s.title || host(s.url)));
+  const sources = (note.sources ?? []).filter((s) => s?.url).map((s) => sourceChip(s, open));
   const links = (related ?? []).map((n) =>
     el('button', { type: 'button', class: 'link', onclick: () => show(n.id) }, n.question || n.topic));
   if (!sources.length && !links.length) return null;
   return el('footer', { class: 'foot' },
-    sources.length ? el('div', { class: 'chips' }, sources) : null,
-    links.length ? el('div', { class: 'links' }, links) : null);
+    sources.length ? el('div', { class: 'from' }, el('span', { class: 'from-label' }, 'from'), el('div', { class: 'chips' }, sources)) : null,
+    links.length ? el('div', { class: 'links' }, el('span', { class: 'from-label' }, 'see also'), links) : null);
 }
 
 export function notePage(note, { related, open, replay, show, save }) {
   const own = ownNotes(note, save);
   const mounts = [];
-  const life = { left: false, stops: [] };
+  const life = { left: false, hinted: false, stops: [] };
   const figures = pictures(note, mounts, life);
   // Pictures follow the sentence that introduced them; the told text is built first so the rest lead.
   const told = narrationText(note, figures);
@@ -130,7 +163,7 @@ export function notePage(note, { related, open, replay, show, save }) {
     node: el('article', { class: 'note' },
       el('header', {},
         el('h1', {}, note.question || note.topic),
-        el('button', { type: 'button', class: 'pill', onclick: () => replay(note.id) }, 'replay')),
+        inkButton('replay', () => replay(note.id), { key: 'replay' })),
       [...figures.values()],
       told,
       own.area,
@@ -138,38 +171,11 @@ export function notePage(note, { related, open, replay, show, save }) {
   };
 }
 
-function block(label, content) {
-  return el('section', { class: 'block' }, el('h2', {}, label), content);
-}
-
-function week(days) {
-  if (!days?.length) return el('p', { class: 'quiet' }, 'nothing yet this week');
-  return el('ul', { class: 'week' }, days.map((d) => el('li', {},
-    el('span', { class: 'day' }, dayName(`${d.day}T12:00:00`).toLowerCase()),
-    el('span', {}, d.topics.map((t) => t.topic).join(', ')))));
-}
-
-function steps(list) {
-  if (!list?.length) return el('p', { class: 'quiet' }, 'no timings yet');
-  return el('table', { class: 'steps' }, el('tbody', {}, list.map((s) => el('tr', {},
-    el('td', {}, stepLabel(s.step).toLowerCase()),
-    el('td', { class: 'who' }, [partnerLabel(s.partner), s.model].filter(Boolean).join(' · ')),
-    el('td', { class: 'num' }, duration(s.avgMs))))));
-}
-
-export function activityPage(stats, days) {
-  return {
-    node: el('article', { class: 'note' },
-      el('header', {}, el('h1', {}, `${count(stats.notes, 'note')}, ${count(stats.pictures, 'picture')}`)),
-      block('this week', week(days)),
-      block('average time per step', steps(stats.steps))),
-  };
-}
-
 export function emptyPage(searching) {
   return {
     node: el('article', { class: 'note empty' },
       el('h1', {}, searching ? 'nothing matches' : 'no notes yet'),
-      searching ? null : el('p', {}, 'press ctrl + shift + enter to ask')),
+      searching ? null : el('div', { class: 'empty-hint' },
+        annotation('press Ctrl + Shift + Enter and ask something', { cls: 'ann-empty', box: [40, 34], from: [36, 30], to: [6, 6], bend: -0.35 }))),
   };
 }

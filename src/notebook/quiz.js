@@ -1,6 +1,7 @@
 import { el } from './dom.js';
 import { createPicture } from '../overlay/elements/picture.js';
 import { sound } from '../overlay/sound.js';
+import { annotation, cross, inkButton, loop, path, roughRect, sketch, stroke, svg, tick } from './sketch.js';
 
 // A short recap game on the learner's own drawings: six questions that take turns between naming a
 // highlighted part ("name it") and finding a named part on the picture ("find it"). Only vector
@@ -9,6 +10,8 @@ const ROUND = 6;
 const MIN_NAMES = 4;
 const RECENT = 6;
 const NEXT_AFTER_RIGHT_MS = 1600;
+const TALLY = 11;
+let rounds = 0;
 const PARTS = '[data-component-id][data-name], [data-part][data-name]';
 const IMAGE = /^data:image\/png;base64,|^[\w./-]+\.(png|webp)$/;
 // Names that say nothing about the thing: never asked, never offered as an answer.
@@ -157,9 +160,17 @@ export function quizPage({ pool, load, open, leave }) {
     return notes.get(id);
   };
 
-  const ticks = Array.from({ length: ROUND }, () => el('li', {}));
+  // Progress as six pencil tally marks, inked as they are answered; the fifth strikes the first four.
+  const width = 4 + 5 * TALLY + 8 + TALLY;
+  const tally = svg({ class: 'quiz-tally', viewBox: `0 0 ${width} 28`, width, height: 28 });
+  const ticks = Array.from({ length: ROUND }, (_, i) => {
+    const x = 4 + i * TALLY + (i >= 5 ? 8 : 0);
+    return path(stroke(x, 3, x + 1, 25, { key: `tally${i}`, bow: 0.7 }), 'sk-pencil sk-light');
+  });
+  tally.append(...ticks);
+  const intro = annotation('six quick ones', { cls: 'ann-quiz', box: [40, 22], from: [38, 15], to: [6, 9], bend: -0.4 });
   const close = el('button', { type: 'button', class: 'quiz-close', onclick: () => leave() }, 'close');
-  const top = el('div', { class: 'quiz-top' }, el('ol', { class: 'quiz-ticks', 'aria-hidden': 'true' }, ticks), close);
+  const top = el('div', { class: 'quiz-top' }, el('div', { class: 'quiz-progress' }, tally, intro), close);
   const live = el('p', { class: 'quiz-live', 'aria-live': 'polite' });
   let body = el('div', { class: 'quiz-body' });
   const node = el('article', { class: 'note quiz', tabindex: '-1', 'aria-label': 'Quiz' }, top, body, live);
@@ -167,11 +178,24 @@ export function quizPage({ pool, load, open, leave }) {
   let questions = [], results = [], index = 0, q = null, gone = false, finished = false, timer = 0, seq = 0;
   const asked = new Map();
 
+  let strike = null;
   function setTicks() {
     ticks.forEach((t, i) => {
-      t.classList.toggle('done', i < results.length);
-      t.classList.toggle('now', !finished && i === index && i >= results.length);
+      const done = i < results.length, now = !finished && i === index && !done;
+      t.setAttribute('class', done ? 'sk-pen' : now ? 'sk-pencil' : 'sk-pencil sk-light');
     });
+    if (results.length >= 5 && !strike) {
+      strike = path(stroke(0, 20, 5 * TALLY + 4, 7, { key: 'strike', bow: 1 }), 'sk-pen sk-on');
+      tally.append(strike);
+    }
+  }
+
+  // A pen mark drawn on inside `host`: a tick or a cross.
+  function mark(host, d, cls, size) {
+    const m = svg({ class: `quiz-mark ${cls}`, viewBox: `0 0 ${size} ${size}`, width: size, height: size });
+    m.append(path(d, `${cls} sk-on`));
+    host.append(m);
+    return m;
   }
 
   // The old question fades out, the new one fades in once it is ready.
@@ -210,7 +234,7 @@ export function quizPage({ pool, load, open, leave }) {
     const prompt = el('h1', { class: 'quiz-ask' });
     const stage = el('div', { class: 'quiz-stage' });
     const answers = el('div', { class: 'quiz-answers' });
-    const next = el('button', { type: 'button', class: 'pill quiz-next', onclick: () => advance() }, at === ROUND - 1 ? 'see how it went' : 'next');
+    const next = inkButton(at === ROUND - 1 ? 'see how it went' : 'next', () => advance(), { key: 'next', cls: 'quiz-next' });
     const row = el('div', { class: 'quiz-row' }, next);
     const view = el('div', { class: 'quiz-body' }, prompt, stage, answers, row);
     const ready = swap(view);
@@ -255,6 +279,7 @@ export function quizPage({ pool, load, open, leave }) {
       q.buttons = shuffle([name, ...pick]).map((n, i) => el('button', { type: 'button', class: 'quiz-answer', 'data-name': n, onclick: () => answer(n) },
         el('span', { class: 'quiz-key', 'aria-hidden': 'true' }, String(i + 1)), el('span', { class: 'quiz-word' }, n)));
       answers.append(...q.buttons);
+      q.buttons.forEach((b, i) => sketch(b, (w, h) => roughRect(w, h, { r: 12, key: `answer${i}` }).map((d, k) => [d, k ? 'sk-pencil sk-light' : 'sk-pencil'])));
       live.textContent = 'What is the highlighted part called? Press 1 to 4.';
     } else {
       prompt.textContent = `Tap the ${name}`;
@@ -318,12 +343,14 @@ export function quizPage({ pool, load, open, leave }) {
       ? [{ opacity: 0 }, { opacity: 1 }]
       : [{ opacity: 0.4, clipPath: 'inset(0 100% 0 0 round 8px)' }, { opacity: 1, clipPath: 'inset(0 0 0 0 round 8px)' }],
     { duration: still.matches ? 150 : 520, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    return tag;
   }
 
   function answer(choice) {
     if (!q || q.answered) return;
     q.answered = true;
     const right = choice === q.name;
+    intro.classList.add('gone');
     results.push({ right, name: q.name, id: q.pic.id });
     setTicks();
     q.svg.querySelectorAll('.quiz-aim, .lit-part').forEach((n) => n.classList.remove('quiz-aim', 'lit-part'));
@@ -333,22 +360,37 @@ export function quizPage({ pool, load, open, leave }) {
       if (right) target.forEach((n) => { n.classList.remove('quiz-part'); n.classList.add('quiz-right'); });
       else target.forEach((n) => n.classList.add('quiz-part'));
       if (q.kind === 'find') veil(q.svg, target);
-      writeName(target, q.name);
+      const tag = writeName(target, q.name);
+      if (right && tag) mark(tag, tick(18, { key: q.name }), 'sk-right', 18);
     };
     if (q.kind === 'name') {
       q.buttons.forEach((b) => { b.disabled = true; });
       const chosen = q.buttons.find((b) => b.dataset.name === choice);
       const correct = q.buttons.find((b) => b.dataset.name === q.name);
-      if (right) correct.classList.add('right');
-      else {
+      if (right) {
+        correct.classList.add('right');
+        mark(correct, tick(20, { key: q.name }), 'sk-right', 20);
+      } else {
         chosen.classList.add('wrong');
+        mark(chosen, cross(16, { key: choice }), 'sk-wrong', 16);
         shake(chosen);
-        setTimeout(() => correct.classList.add('right'), still.matches ? 0 : 380);
+        // The right one gets the quiz's only pen underline.
+        setTimeout(() => {
+          correct.classList.add('right');
+          sketch(correct.querySelector('.quiz-word'), (w, h) => [[stroke(-1, h + 1, w + 2, h + 0.5, { key: q.name, bow: 1 }), 'sk-pen sk-on']]);
+        }, still.matches ? 0 : 380);
       }
     } else if (!right) {
       const picked = partsNamed(q.svg, choice);
       picked.forEach((n) => { n.classList.add('quiz-wrong'); shake(n, q.unit); });
       setTimeout(() => picked.forEach((n) => n.classList.remove('quiz-wrong')), 700);
+      // A small cross where the wrong part was picked.
+      const r = rectOf(picked), s = q.stage.getBoundingClientRect();
+      if (r) {
+        const x = mark(q.stage, cross(16, { key: choice }), 'sk-wrong', 16);
+        x.style.left = `${clamp(r.left + r.width / 2 - s.left - 8, 0, s.width - 16)}px`;
+        x.style.top = `${clamp(r.top + r.height / 2 - s.top - 8, 0, s.height - 16)}px`;
+      }
     }
     if (right) {
       sound.confirm();
@@ -376,13 +418,16 @@ export function quizPage({ pool, load, open, leave }) {
     const missed = [];
     for (const r of results) if (!r.right && !missed.some((m) => m.name === r.name)) missed.push(r);
     const right = results.filter((r) => r.right).length;
-    const again = el('button', { type: 'button', class: 'pill', onclick: () => start() }, 'again');
+    const again = inkButton('again', () => start(), { key: 'again' });
+    const score = el('h1', { class: 'quiz-score' }, `${right} of ${results.length}`);
     const view = el('div', { class: 'quiz-body quiz-end' },
-      el('h1', { class: 'quiz-score' }, `${right} of ${results.length}`),
+      score,
       missed.length ? el('ul', { class: 'quiz-missed', 'aria-label': 'Parts to look at again' }, missed.map((m) =>
-        el('li', {}, el('span', {}, m.name), el('button', { type: 'button', class: 'link', onclick: () => open(m.id) }, 'show me')))) : null,
+        el('li', {}, el('span', {}, m.name), el('button', { type: 'button', class: 'link', onclick: () => open(m.id) }, 'show me →')))) : null,
       el('div', { class: 'quiz-row' }, again));
     await swap(view);
+    // A loose pencil circle round the score, drawn on as the score appears.
+    sketch(score, (w, h) => [[loop(w, h, { key: `score${right}` }), 'sk-pencil'], [loop(w - 5, h - 4, { key: `score${right}b` }), 'sk-pencil sk-light']], { key: `score${++rounds}` });
     if (mine !== seq || gone) return;
     fadeIn(view);
     live.textContent = `${right} of ${results.length}.`;
@@ -394,6 +439,8 @@ export function quizPage({ pool, load, open, leave }) {
     results = [];
     finished = false;
     asked.clear();
+    strike?.remove();
+    strike = null;
     ask(0);
   }
 

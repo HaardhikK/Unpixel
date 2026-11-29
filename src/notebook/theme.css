@@ -1,0 +1,71 @@
+/* The paper-and-pencil theme, shared by the notebook and the overlay. Tokens on :root, and the stroke
+   classes the marks from sketch.js use. Load once per page; nothing here styles an element by itself. */
+:root {
+  --paper: #f6efe1;
+  --paper-lift: #fbf7ee;
+  --tooth: rgba(70, 52, 24, 0.035);
+  --tooth-step: 24px;
+  --pencil: #6f6a63;
+  --pencil-soft: rgba(111, 106, 99, 0.55);
+  --pen: #23211e;
+  --ink-text: #2f2b26;
+  --ink-quiet: #7a736a;
+  --blue-pen: #3b5ba9;
+  --wrong: #d0532a;
+  --right-pen: #2f8a55;
+
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-pill: 999px;
+
+  --hand: 'Kalam', 'Segoe Print', cursive;
+  --ui: 'Segoe UI', system-ui, sans-serif;
+  /* One type scale. */
+  --t-xs: 12px;
+  --t-s: 14px;
+  --t-m: 16px;
+  --t-l: 20px;
+  --t-xl: 26px;
+}
+
+/* The paper itself: a barely-there grid. */
+.paper {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--tooth) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tooth) 1px, transparent 1px);
+  background-size: var(--tooth-step) var(--tooth-step);
+}
+
+/* A sketch layer from sketch(): sits over its host, never takes the pointer. */
+.sk { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.sk path, .ann-arrow path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sk-pencil { stroke: var(--pencil); stroke-width: 1.1; opacity: 0.85; }
+.sk-light { stroke-width: 0.8; opacity: 0.5; }
+.sk-pen { stroke: var(--pen); stroke-width: 1.6; }
+.sk-blue { stroke: var(--blue-pen); stroke-width: 1.3; }
+.sk-fill { stroke: var(--pencil); stroke-width: 0.9; opacity: 0.4; }
+.sk-right { stroke: var(--right-pen); stroke-width: 2.2; }
+.sk-wrong { stroke: var(--wrong); stroke-width: 2; }
+
+/* A handwritten blue-pen note from annotation(); its place comes from the class it is given. */
+.ann { position: absolute; z-index: 3; color: var(--blue-pen); font: var(--t-m)/1.2 var(--hand); white-space: nowrap; pointer-events: none; transition: opacity 0.4s ease; }
+.ann-arrow { position: absolute; overflow: visible; }
+.ann.gone { opacity: 0; }
+.ann.sk-draw .ann-text { animation: ann-in 0.4s ease 0.25s both; }
+@keyframes ann-in { from { opacity: 0; } }
+
+/* Drawn on once, on first appearance. */
+.sk-draw path:not(.sk-fill) { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sk-draw 0.36s cubic-bezier(.3, .6, .3, 1) forwards; }
+/* Hatching is many little strokes: it fades in instead. */
+.sk-draw .sk-fill { animation: sk-fade 0.36s ease both; }
+@keyframes sk-fade { from { opacity: 0; } }
+.sk-draw path + path { animation-delay: 0.08s; }
+/* One mark drawn on as it is added (a tick, a cross, a strike). */
+path.sk-on { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sk-draw 0.34s cubic-bezier(.3, .6, .3, 1) forwards; }
+@keyframes sk-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sk-draw path, path.sk-on { animation: none; stroke-dashoffset: 0; }
+  .sk-draw .sk-fill { animation: none; }
+  .ann.sk-draw .ann-text { animation: none; }
+}

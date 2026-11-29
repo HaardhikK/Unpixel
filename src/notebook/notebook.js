@@ -1,8 +1,10 @@
 import { el } from './dom.js';
 import { dayKey, dayName } from './format.js';
-import { activityPage, emptyPage, notePage } from './page.js';
+import { emptyPage, notePage } from './page.js';
 import { topicPicker } from './topics.js';
 import { quizPage, quizPool } from './quiz.js';
+import { watchFace } from './face.js';
+import { hatch, inkButton, roughRect, sketch, stroke } from './sketch.js';
 import { watchNames } from '../overlay/elements/names.js';
 import { watchLayers } from '../overlay/elements/layers.js';
 import { watchPartCards } from '../overlay/elements/part-card.js';
@@ -13,12 +15,14 @@ const api = window.notebook;
 const entries = document.getElementById('entries');
 const page = document.getElementById('page');
 const searchBox = document.getElementById('search');
-const viewMenu = document.getElementById('views');
-const viewButtons = [...document.querySelectorAll('[data-view]')];
-const quizButton = document.getElementById('quiz');
+const sort = document.getElementById('sort');
+const sortButtons = [...sort.querySelectorAll('[data-order]')];
+const thumb = sort.querySelector('.thumb');
+const quizButton = inkButton('quiz', () => startQuiz(), { key: 'quiz' });
+quizButton.hidden = true;
+document.getElementById('quiz-slot').replaceWith(quizButton);
 
-// How the list is ordered; remembered between visits. 'activity' is a page, not an order.
-const ORDERS = ['newest', 'oldest', 'topic', 'pictures'];
+// How the list is ordered (by date, newest first, or by topic); remembered between visits.
 const ORDER_KEY = 'unpixel.notebook.order';
 const remembered = () => {
   try { return localStorage.getItem(ORDER_KEY); } catch { return null; }
@@ -28,18 +32,21 @@ const remember = (order) => {
 };
 
 const state = {
-  order: ORDERS.includes(remembered()) ? remembered() : 'newest',
-  activity: false, quiz: false, notes: [], meta: new Map(), pool: [], query: '', selected: null, topic: null, seq: 0,
+  order: remembered() === 'topic' ? 'topic' : 'date',
+  quiz: false, notes: [], pool: [], query: '', selected: null, topic: null, seq: 0,
 };
 
 function entry(note) {
-  return el('li', {},
-    el('button', {
-      type: 'button',
-      class: 'entry',
-      'aria-current': note.id === state.selected && !state.quiz && !state.activity ? 'true' : null,
-      onclick: () => show(note.id),
-    }, note.question || note.topic));
+  const current = note.id === state.selected && !state.quiz;
+  const label = el('span', { class: 'label' }, el('span', {}, note.question || note.topic));
+  // The open note is marked with a little pencil hatching behind its words, like a highlighter.
+  if (current) sketch(label, (w, h) => [[hatch(w + 8, h, { key: note.id, gap: 3.6, angle: 62, inset: 2 }), 'sk-fill']], { key: `sel:${note.id}` });
+  return el('li', {}, el('button', {
+    type: 'button',
+    class: 'entry',
+    'aria-current': current ? 'true' : null,
+    onclick: () => show(note.id),
+  }, label));
 }
 
 function groups(notes, keyOf, nameOf) {
@@ -53,7 +60,6 @@ function groups(notes, keyOf, nameOf) {
 }
 
 const newestFirst = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
-const byDay = (notes) => groups(notes, (n) => dayKey(n.createdAt), (n) => dayName(n.createdAt).toLowerCase());
 
 // By topic, past topics sit as a small cluster above the list; picking one keeps only its notes.
 const picker = topicPicker({
@@ -71,26 +77,53 @@ function renderIndex() {
   const notes = query ? state.notes : [...state.notes].sort(newestFirst);
   let sections;
   // Search results keep their relevance order.
-  if (query) sections = [{ name: notes.length ? 'found' : 'nothing found', notes }];
+  if (query) sections = notes.length ? [{ name: null, notes }] : [];
   else if (order === 'topic') {
     sections = groups(notes, (n) => n.topic, (n) => n.topic);
     if (!sections.some((s) => s.name === state.topic)) state.topic = null;
     picker.update(sections.map((s) => ({ name: s.name, count: s.notes.length })), state.topic);
     if (state.topic) sections = sections.filter((s) => s.name === state.topic);
-  } else if (order === 'oldest') sections = byDay(notes.reverse());
-  else if (order === 'pictures' && state.meta.size) {
-    const drawn = notes.filter((n) => state.meta.get(n.id)?.pictures > 0);
-    const rest = notes.filter((n) => !(state.meta.get(n.id)?.pictures > 0));
-    sections = [{ name: 'with pictures', notes: drawn }, { name: 'words only', notes: rest }].filter((s) => s.notes.length);
-  } else sections = byDay(notes);
+  } else sections = groups(notes, (n) => dayKey(n.createdAt), (n) => dayName(n.createdAt).toLowerCase());
   const list = sections.map((s) => el('section', {},
-    el('h2', {}, s.name),
+    s.name ? el('h2', {}, s.name) : null,
     el('ol', {}, s.notes.map(entry))));
   // Re-attaching the topic picker would drop the keyboard focus inside it; it is given back.
   const focused = picker.root.contains(document.activeElement) ? document.activeElement : null;
   entries.replaceChildren(...(order === 'topic' && !query ? [picker.root] : []), ...list);
   if (focused?.isConnected) focused.focus();
 }
+
+// ---- by date | by topic -------------------------------------------------------------------------
+
+sketch(sort, (w, h) => roughRect(w, h, { r: h / 2, key: 'sort-track', passes: 1, wobble: 0.6 }).map((d) => [d, 'sk-pencil sk-light']));
+// The thumb is hatching only (no outline), the same mark as the open note in the list: chosen.
+sketch(thumb, (w, h) => [[hatch(w, h, { key: 'sort-thumb', gap: 3.2, angle: 60, inset: 2 }), 'sk-fill']]);
+function placeThumb() {
+  const on = sortButtons.find((b) => b.dataset.order === state.order);
+  for (const b of sortButtons) b.setAttribute('aria-checked', String(b === on));
+  thumb.style.width = `${on.offsetWidth}px`;
+  thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+}
+function setOrder(order) {
+  if (order === state.order) return;
+  state.order = order;
+  remember(order);
+  placeThumb();
+  renderIndex();
+}
+for (const b of sortButtons) b.addEventListener('click', () => setOrder(b.dataset.order));
+sort.addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  setOrder(state.order === 'date' ? 'topic' : 'date');
+  sortButtons.find((b) => b.dataset.order === state.order).focus();
+});
+document.fonts.ready.then(() => {
+  placeThumb();
+  requestAnimationFrame(() => sort.classList.add('ready'));
+});
+
+// ---- the page ----------------------------------------------------------------------------------
 
 // Takes a builder, so the page being left saves its unsaved words and stops drawing first.
 let leavePage = () => {};
@@ -106,6 +139,7 @@ function setPage(build) {
 
 watchNames();
 watchLayers();
+watchFace(document.getElementById('face'));
 
 // A clicked part of a picture gets the overlay's small note; its text comes from main by `partInfo`.
 let shown = null;
@@ -135,7 +169,6 @@ async function show(id) {
   const mine = ++state.seq;
   state.selected = id;
   state.quiz = false;
-  if (state.activity) setActivity(false);
   renderIndex();
   // The page being left saves its words before anything is fetched.
   leavePage();
@@ -147,18 +180,11 @@ async function show(id) {
   setPage(() => notePage(note, { related, open: api.open, replay: api.replay, show, save: saveNote }));
 }
 
-async function showActivity() {
-  const mine = ++state.seq;
-  const [stats, week] = await Promise.all([api.stats(), api.weekly ? api.weekly() : []]);
-  if (mine === state.seq) setPage(() => activityPage(stats, week));
-}
-
 // The quiz takes the page; leaving it returns to the note that was open.
 function startQuiz() {
   if (state.pool.length < 2) return;
   ++state.seq;
   state.quiz = true;
-  if (state.activity) setActivity(false);
   renderIndex();
   setPage(() => quizPage({ pool: state.pool, load: (id) => api.get(id), open: (id) => show(id), leave: endQuiz }));
 }
@@ -169,64 +195,22 @@ function endQuiz() {
   if (back) show(back.id);
   else setPage(() => emptyPage(Boolean(state.query)));
 }
-quizButton.addEventListener('click', startQuiz);
 
-function setActivity(on) {
-  state.activity = on;
-  for (const b of viewButtons) {
-    const pressed = on ? b.dataset.view === 'activity' : b.dataset.view === state.order;
-    b.setAttribute('aria-pressed', String(pressed));
-  }
-}
-
-// What the list alone cannot say (pictures in each note, named parts for the quiz), asked once
-// the list is up.
+// The named parts of each note's drawings, for the quiz, asked once the list is up.
 async function loadMeta() {
   const list = await (api.meta ? api.meta().catch(() => []) : []);
-  state.meta = new Map(list.map((m) => [m.id, m]));
   state.pool = quizPool(list, state.notes.length && !state.query ? state.notes : await api.list());
   quizButton.hidden = state.pool.length < 2;
-  if (state.order === 'pictures' && !state.query) renderIndex();
 }
 
 async function load({ keepPage = false } = {}) {
   state.notes = state.query ? await api.search(state.query) : await api.list();
   renderIndex();
-  if (keepPage) return;
-  if (state.activity) return showActivity();
-  if (state.quiz) return;
+  if (keepPage || state.quiz) return;
   const first = state.notes.find((n) => n.id === state.selected) ?? state.notes[0];
   if (first) show(first.id);
   else setPage(() => emptyPage(Boolean(state.query)));
 }
-
-for (const b of viewButtons) {
-  b.addEventListener('click', () => {
-    const view = b.dataset.view;
-    const leaving = state.activity;
-    viewMenu.open = false;
-    if (view === 'activity') {
-      state.selected = null;
-      state.quiz = false;
-      setActivity(true);
-      load();
-      return;
-    }
-    state.order = view;
-    remember(view);
-    setActivity(false);
-    if (leaving) load();
-    else renderIndex();
-  });
-}
-// The menu closes on a click outside it or on Esc.
-addEventListener('pointerdown', (e) => { if (viewMenu.open && !viewMenu.contains(e.target)) viewMenu.open = false; });
-viewMenu.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || !viewMenu.open) return;
-  e.stopPropagation();
-  viewMenu.open = false;
-  viewMenu.querySelector('summary').focus();
-});
 
 let typing = 0;
 searchBox.addEventListener('input', () => {
@@ -243,12 +227,30 @@ searchBox.addEventListener('keydown', (e) => {
     load();
   }
 });
+const searchWrap = searchBox.parentElement;
+// One pencil line under the field (two passes), darker while it has focus.
+sketch(searchWrap, (w, h) => [
+  [stroke(1, h - 2, w - 2, h - 1.6, { key: 'search', bow: 0.8 }), 'sk-pencil'],
+  [stroke(4, h - 1.2, w - 6, h - 2, { key: 'search2', bow: 0.9 }), 'sk-pencil sk-light'],
+]);
+
+// The window fades in from main; the page rises a little and the list follows, on every opening.
+const ENTER_MS = 500;
+let entering = 0;
+function enter() {
+  clearTimeout(entering);
+  document.body.classList.remove('enter');
+  void document.body.offsetWidth;
+  document.body.classList.add('enter');
+  entering = setTimeout(() => document.body.classList.remove('enter'), ENTER_MS);
+  if (!state.quiz) searchBox.focus({ preventScroll: true });
+}
+api.onShown?.(enter);
 
 window.addEventListener('beforeunload', () => leavePage());
 api.onChange?.(() => {
-  load({ keepPage: state.quiz || (!state.activity && state.selected !== null) });
+  load({ keepPage: state.quiz || state.selected !== null });
   loadMeta();
 });
-setActivity(false);
+enter();
 load().then(loadMeta);
-searchBox.focus();
