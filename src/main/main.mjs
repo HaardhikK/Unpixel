@@ -412,6 +412,7 @@ function start() {
   notebook = createNotebook({
     store,
     onReplay: (id) => replay(id),
+    onOpen: () => emit('notebook', {}),
   });
 
   wireBridge(
@@ -491,6 +492,8 @@ function start() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // Gives Windows the app's own taskbar identity and icon.
+  app.setAppUserModelId('com.unpixel.app');
   app.on('second-instance', (_event, args) => {
     if (overlay && args.includes('--type')) onTypingKey();
   });

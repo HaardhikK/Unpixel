@@ -10,7 +10,7 @@ globalThis.fetch = async () => { throw new Error('network is off in this test');
 const stub = (code) => 'data:text/javascript,' + encodeURIComponent(code);
 const T = 'globalThis.__t';
 const STUBS = {
-  electron: stub(`export const app = { requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise((r) => (${T}.ready = r)), getPath: () => '.', quit() {} };
+  electron: stub(`export const app = { requestSingleInstanceLock: () => true, setAppUserModelId() {}, on() {}, whenReady: () => new Promise((r) => (${T}.ready = r)), getPath: () => '.', quit() {} };
 export const dialog = { showMessageBox: async () => ({}), showOpenDialog: async () => ({ canceled: true }), showErrorBox() {} };
 export const globalShortcut = { register: (k, fn) => { ${T}.keys[k] = fn; return true; }, unregister: (k) => { delete ${T}.keys[k]; }, isRegistered: (k) => !!${T}.keys[k], unregisterAll() {} };
 export const ipcMain = { on() {} };`),
