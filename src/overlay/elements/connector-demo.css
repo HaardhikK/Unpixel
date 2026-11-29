@@ -1,0 +1,19 @@
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: var(--ui); color: var(--ink-text); }
+.stage { position: absolute; inset: 0; }
+.arrows { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.card {
+  position: absolute; width: 30vw; padding: 14px 16px 16px; background: var(--paper-lift);
+  border: 1px solid rgba(70, 52, 24, 0.18); border-radius: var(--r-m); cursor: grab; user-select: none; touch-action: none;
+}
+.card.dragging { cursor: grabbing; }
+.card--photo { width: 22vw; }
+.card--small { width: 16vw; }
+.card h2 { margin: 0 0 10px; font: var(--t-l)/1.2 var(--hand); color: var(--pen); }
+.figure { position: relative; height: 15vw; border-radius: var(--r-s); background: #efe6d3; }
+.figure--photo { height: 16vw; background: linear-gradient(135deg, #9fb3c8, #5d7189); }
+.figure--small { height: 7vw; background: linear-gradient(135deg, #e9b48a, #c2643f); }
+.part { position: absolute; padding: 6px 10px; border: 1.5px solid var(--pencil); border-radius: var(--r-s); font: var(--t-s) var(--hand); background: var(--paper); }
+#part-fan { left: 8%; top: 18%; }
+#part-core { left: 52%; top: 58%; }
+.controls { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; z-index: 10; }
+.controls button { font: var(--t-s) var(--ui); padding: 6px 12px; border-radius: var(--r-pill); border: 1px solid var(--pencil-soft); background: var(--paper-lift); color: var(--ink-text); cursor: pointer; }

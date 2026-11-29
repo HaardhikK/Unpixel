@@ -1,5 +1,6 @@
 // Asks F13 for single hand-drawn arrows, one request at a time, and keeps every raw answer in test_outputs/arrows/.
-// Usage: node scripts/make-arrows.mjs [index ...]   (no index: all requests not yet saved)
+// Usage: node scripts/make-arrows.mjs [index ...]   (no index: every request without a saved record)
+// The cleaned assets in assets/arrows/ are made from these answers by scripts/arrows-clean.html.
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,11 +13,9 @@ const REQUESTS = [
   'a loose looping hand-drawn arrow',
   'a short straight sketched arrow',
   'a single thin arrow curving downward to the right, ink',
-  // 1-5 all came back 502 within seconds: the arrow alone is not a thing to draw. Name an object instead.
-  'a black curved arrow symbol pointing right',
-  // 6 also 502: ask for a real object that carries an arrow, then cut the arrow out of it.
-  'a whiteboard with one big curved arrow drawn on it in red marker',
-  'a white road sign with a black curved arrow turning right',
+  'a single bold brush stroke arrow pointing right',
+  'a hand-drawn wavy arrow pointing right, thin pencil line',
+  'a single chunky hand-drawn arrow pointing right, felt tip',
 ];
 const GAP_MS = 1300;
 const out = path.join(ROOT, 'test_outputs', 'arrows');
@@ -27,7 +26,10 @@ const todo = (pick.length ? pick : REQUESTS.map((_, i) => i + 1)).filter((n) => 
 
 await mkdir(out, { recursive: true });
 let last = 0;
+let failedInRow = 0;
 for (const n of todo) {
+  // Three 502s in a row means F13 is not drawing: stop rather than spend the budget.
+  if (failedInRow >= 3) break;
   await sleep(Math.max(0, last + GAP_MS - Date.now()));
   last = Date.now();
   const request = REQUESTS[n - 1];
@@ -36,8 +38,10 @@ for (const n of todo) {
     const { svg, ms, cached } = await draw({ request });
     await writeFile(path.join(out, `${n}.svg`), svg);
     Object.assign(record, { ok: true, ms, cached, bytes: svg.length });
+    failedInRow = 0;
   } catch (err) {
-    Object.assign(record, { ok: false, status: err.status, code: err.code, message: err.message });
+    Object.assign(record, { ok: false, status: err.status, code: err.code, message: err.message, ms: Date.now() - last });
+    failedInRow = err.status === 502 ? failedInRow + 1 : 0;
   }
   await writeFile(path.join(out, `${n}.json`), JSON.stringify(record, null, 2));
   console.log(n, record.ok ? `ok ${record.ms} ms ${record.bytes} B` : `failed ${record.code} ${record.message}`, '-', request);

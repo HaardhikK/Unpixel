@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connector demo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../notebook/theme.css">
+<link rel="stylesheet" href="connector.css">
+<link rel="stylesheet" href="connector-demo.css">
+<script src="../vendor/purify.min.js"></script>
+<script type="module" src="connector-demo.js"></script>
+</head>
+<body class="paper">
+<main id="stage" class="stage">
+  <article class="card" id="card-a" data-x="0.08" data-y="0.18">
+    <h2>Turbofan, cut away</h2>
+    <div class="figure figure--diagram"><span class="part" id="part-fan">fan</span><span class="part" id="part-core">core</span></div>
+  </article>
+  <article class="card card--photo" id="card-b" data-x="0.62" data-y="0.12">
+    <h2>The fan blades</h2>
+    <div class="figure figure--photo"></div>
+  </article>
+  <article class="card card--small" id="card-c" data-x="0.5" data-y="0.62">
+    <h2>Combustor</h2>
+    <div class="figure figure--small"></div>
+  </article>
+  <div id="arrows" class="arrows"></div>
+</main>
+<nav class="controls">
+  <button id="thin-ab">thin: fan → blades</button>
+  <button id="thick-ac">thick: core → combustor</button>
+  <button id="thin-bc">thin: blades → combustor</button>
+  <button id="mixed">mixed (seeded)</button>
+  <button id="clear">clear</button>
+</nav>
+</body>
+</html>

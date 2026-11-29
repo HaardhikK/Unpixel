@@ -1,0 +1,413 @@
+[
+ {
+  "id": "arrow-1",
+  "file": "arrow-1.svg",
+  "weight": "thin",
+  "source": {
+   "request": "a single thin hand-drawn curved arrow, black pen stroke, plain background",
+   "n": 1,
+   "parts": [
+    "curved arrow"
+   ]
+  },
+  "transform": {
+   "rotateDeg": 4.7,
+   "flipY": false,
+   "scale": 0.0957
+  },
+  "viewBox": [
+   0,
+   -21,
+   100,
+   42
+  ],
+  "tail": [
+   5,
+   0
+  ],
+  "head": [
+   95,
+   0
+  ],
+  "thickness": 3.03,
+  "centreLine": [
+   [
+    5,
+    0
+   ],
+   [
+    12.14,
+    -5.46
+   ],
+   [
+    19.55,
+    -10.52
+   ],
+   [
+    27.73,
+    -14.19
+   ],
+   [
+    36.39,
+    -16.52
+   ],
+   [
+    45.34,
+    -17.2
+   ],
+   [
+    54.3,
+    -16.67
+   ],
+   [
+    63.08,
+    -14.82
+   ],
+   [
+    71.55,
+    -11.9
+   ],
+   [
+    79.57,
+    -7.88
+   ],
+   [
+    87.39,
+    -3.78
+   ],
+   [
+    95,
+    0
+   ]
+  ]
+ },
+ {
+  "id": "arrow-2",
+  "file": "arrow-2.svg",
+  "weight": "thick",
+  "source": {
+   "request": "a single thick marker arrow curving to the right",
+   "n": 2,
+   "parts": [
+    "arrow"
+   ]
+  },
+  "transform": {
+   "rotateDeg": 12.4,
+   "flipY": false,
+   "scale": 0.0959
+  },
+  "viewBox": [
+   0,
+   -28,
+   100,
+   56
+  ],
+  "tail": [
+   5,
+   0
+  ],
+  "head": [
+   95,
+   0
+  ],
+  "thickness": 13.42,
+  "centreLine": [
+   [
+    5,
+    0
+   ],
+   [
+    12.76,
+    -3.85
+   ],
+   [
+    20.48,
+    -7.79
+   ],
+   [
+    28.61,
+    -10.78
+   ],
+   [
+    37.07,
+    -12.54
+   ],
+   [
+    45.7,
+    -13.13
+   ],
+   [
+    54.33,
+    -12.51
+   ],
+   [
+    62.76,
+    -10.67
+   ],
+   [
+    71.23,
+    -8.81
+   ],
+   [
+    78.6,
+    -5.12
+   ],
+   [
+    86.65,
+    -2.3
+   ],
+   [
+    95,
+    0
+   ]
+  ]
+ },
+ {
+  "id": "arrow-3",
+  "file": "arrow-3.svg",
+  "weight": "thin",
+  "source": {
+   "request": "a single thin arrow curving downward to the right, ink",
+   "n": 5,
+   "parts": [
+    "curved arrow"
+   ]
+  },
+  "transform": {
+   "rotateDeg": 4.8,
+   "flipY": false,
+   "scale": 0.0958
+  },
+  "viewBox": [
+   0,
+   -21,
+   100,
+   42
+  ],
+  "tail": [
+   5,
+   0
+  ],
+  "head": [
+   95,
+   0
+  ],
+  "thickness": 3.03,
+  "centreLine": [
+   [
+    5,
+    0
+   ],
+   [
+    12.02,
+    -5.64
+   ],
+   [
+    19.44,
+    -10.71
+   ],
+   [
+    27.66,
+    -14.32
+   ],
+   [
+    36.35,
+    -16.57
+   ],
+   [
+    45.3,
+    -17.33
+   ],
+   [
+    54.27,
+    -16.83
+   ],
+   [
+    63.06,
+    -14.92
+   ],
+   [
+    71.54,
+    -11.95
+   ],
+   [
+    79.54,
+    -7.86
+   ],
+   [
+    87.4,
+    -3.83
+   ],
+   [
+    95,
+    0
+   ]
+  ]
+ },
+ {
+  "id": "arrow-4",
+  "file": "arrow-4.svg",
+  "weight": "thick",
+  "source": {
+   "request": "a single bold brush stroke arrow pointing right",
+   "n": 6,
+   "parts": [
+    "arrow shaft",
+    "arrowhead"
+   ]
+  },
+  "transform": {
+   "rotateDeg": -1.4,
+   "flipY": true,
+   "scale": 0.0991
+  },
+  "viewBox": [
+   0,
+   -26,
+   100,
+   52
+  ],
+  "tail": [
+   5,
+   0
+  ],
+  "head": [
+   95,
+   0
+  ],
+  "thickness": 14.31,
+  "centreLine": [
+   [
+    5,
+    0
+   ],
+   [
+    13.04,
+    -1.85
+   ],
+   [
+    20.92,
+    -2.41
+   ],
+   [
+    29.11,
+    -1.59
+   ],
+   [
+    37.34,
+    -1.13
+   ],
+   [
+    45.57,
+    -0.68
+   ],
+   [
+    53.81,
+    -0.22
+   ],
+   [
+    62.06,
+    -0.02
+   ],
+   [
+    70.32,
+    0.18
+   ],
+   [
+    78.55,
+    0.13
+   ],
+   [
+    86.77,
+    -0.18
+   ],
+   [
+    95,
+    0
+   ]
+  ]
+ },
+ {
+  "id": "arrow-5",
+  "file": "arrow-5.svg",
+  "weight": "thick",
+  "source": {
+   "request": "a hand-drawn wavy arrow pointing right, thin pencil line",
+   "n": 7,
+   "parts": [
+    "arrow"
+   ]
+  },
+  "transform": {
+   "rotateDeg": 12,
+   "flipY": false,
+   "scale": 0.0974
+  },
+  "viewBox": [
+   -1,
+   -28,
+   101,
+   56
+  ],
+  "tail": [
+   5,
+   0
+  ],
+  "head": [
+   95,
+   0
+  ],
+  "thickness": 13.63,
+  "centreLine": [
+   [
+    5,
+    0
+   ],
+   [
+    12.67,
+    -4.04
+   ],
+   [
+    20.42,
+    -7.89
+   ],
+   [
+    28.59,
+    -10.72
+   ],
+   [
+    37.07,
+    -12.36
+   ],
+   [
+    45.69,
+    -12.85
+   ],
+   [
+    54.3,
+    -12.17
+   ],
+   [
+    62.74,
+    -10.37
+   ],
+   [
+    71.14,
+    -8.31
+   ],
+   [
+    78.48,
+    -4.76
+   ],
+   [
+    86.62,
+    -2.17
+   ],
+   [
+    95,
+    0
+   ]
+  ]
+ }
+]
