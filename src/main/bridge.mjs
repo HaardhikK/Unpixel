@@ -1,6 +1,7 @@
 // The overlay's messages to main: each one validated and rebuilt before its handler sees it.
 import { ipcMain } from 'electron';
 import { log } from './log.mjs';
+import { validRects } from './hit.mjs';
 
 const MAX_TEXT = 500;
 const MAX_PCM = 256 * 1024;
@@ -31,6 +32,8 @@ const VALIDATE = {
   interrupt: () => ({}),
   clear: () => ({}),
   interactive: (p) => (typeof p?.on === 'boolean' ? { on: p.on } : null),
+  'hit-regions': (p) => { const rects = validRects(p?.rects); return rects ? { rects } : null; },
+  'interaction-lock': (p) => (typeof p?.on === 'boolean' ? { on: p.on } : null),
   'speech-done': () => ({}),
   'open-notebook': () => ({}),
   'part-card': (p) => (typeof p?.open === 'boolean' ? { open: p.open } : null),

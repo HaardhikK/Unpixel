@@ -13,7 +13,8 @@ const STUBS = {
   electron: stub(`export const app = { requestSingleInstanceLock: () => true, setAppUserModelId() {}, on() {}, whenReady: () => new Promise((r) => (${T}.ready = r)), getPath: () => '.', quit() {} };
 export const dialog = { showMessageBox: async () => ({}), showOpenDialog: async () => ({ canceled: true }), showErrorBox() {} };
 export const globalShortcut = { register: (k, fn) => { ${T}.keys[k] = fn; return true; }, unregister: (k) => { delete ${T}.keys[k]; }, isRegistered: (k) => !!${T}.keys[k], unregisterAll() {} };
-export const ipcMain = { on() {} };`),
+export const ipcMain = { on() {} };
+export const screen = { getCursorScreenPoint: () => ({ x: -1, y: -1 }) };`),
   '/main/bridge.mjs': stub(`export const wireBridge = (trusted, handlers) => { ${T}.handlers = handlers; };`),
   '/main/capture.mjs': stub(`export const createCapture = () => ({ grabFrame: (o) => ${T}.grab(o), foregroundTitle: async () => '', warm: async () => {}, sampleBackdrop: async () => ${T}.luma });`),
   '/main/focus.mjs': stub(`export const createFocusKeeper = () => ({ save: async () => {}, restore: async () => true, title: () => ${T}.title(), dispose() {} });`),

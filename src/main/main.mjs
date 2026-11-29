@@ -10,6 +10,7 @@ import { clickhouse, DEV, HOTKEYS, keys, MISSING, OFFLINE, OPTIONAL_MISSING, qon
 import { createFocusKeeper } from './focus.mjs';
 import { log } from './log.mjs';
 import { createOverlay, cursorFeed, emitter, hoverNudge, setInteractive, setTyping } from './overlay.mjs';
+import { createHitTest, validRects } from './hit.mjs';
 import { listen } from './partners/gradium.mjs';
 import { createNotebook } from './notebook.mjs';
 import { partInfo } from './part-info.mjs';
@@ -52,6 +53,9 @@ let previous = null;
 // An answer's cards are still on the overlay (until Clear or the next reset).
 let answerShown = false;
 let interactiveOff = null;
+// Clickable while the polled cursor is over a reported rectangle, or while the page itself asks for it.
+let hit = null;
+let pageWants = false;
 let partCardOpen = false;
 
 function applyInteractive(on) {
@@ -400,6 +404,8 @@ function start() {
     if (APPEARS.has(name)) nudge();
   };
   cursor = cursorFeed(overlay, emit);
+  hit = createHitTest(overlay, (over) => applyInteractive(over || pageWants));
+  hit.start();
   // The face's skin follows the screen behind it; nothing is sampled while an answer is spoken.
   backdrop = createBackdrop({
     sample: () => capture.sampleBackdrop(),
@@ -449,9 +455,11 @@ function start() {
       // moment and is cancelled by an "on" meanwhile.
       interactive: ({ on }) => {
         clearTimeout(interactiveOff);
-        if (on) return applyInteractive(true);
-        interactiveOff = setTimeout(() => applyInteractive(false), INTERACTIVE_OFF_MS);
+        if (on) { pageWants = true; return applyInteractive(true); }
+        interactiveOff = setTimeout(() => { pageWants = false; applyInteractive(!!hit?.over); }, INTERACTIVE_OFF_MS);
       },
+      'hit-regions': ({ rects }) => hit?.setRects(rects),
+      'interaction-lock': ({ on }) => hit?.lock(on),
       'speech-done': () => {
         if (DEV) log('overlay: speech done, in state', state);
         if (state === 'speaking') heard?.();
@@ -475,6 +483,7 @@ function start() {
 
   // Also runs after a crashed renderer is reloaded: nothing from before survives.
   overlay.webContents.on('did-finish-load', () => {
+    hit?.reset();
     backdrop.reset();
     wantInteractive = false;
     partCardOpen = false;

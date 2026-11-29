@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const FROM_MAIN = new Set(['state', 'cursor', 'transcript', 'script', 'beats', 'script-end', 'asset', 'asset-layer', 'audio', 'beat', 'words', 'audio-end', 'progress', 'progress-audio', 'progress-cut', 'open-typing', 'clear', 'part-info', 'backdrop', 'notebook']);
-const TO_MAIN = new Set(['ask-text', 'mic-chunk', 'mic-stop', 'mic-error', 'interrupt', 'clear', 'interactive', 'speech-done', 'part-info', 'part-card', 'open-notebook']);
+const TO_MAIN = new Set(['ask-text', 'mic-chunk', 'mic-stop', 'mic-error', 'interrupt', 'clear', 'interactive', 'speech-done', 'part-info', 'part-card', 'open-notebook', 'hit-regions', 'interaction-lock']);
 
 contextBridge.exposeInMainWorld('unpixel', Object.freeze({
   on(name, fn) {
