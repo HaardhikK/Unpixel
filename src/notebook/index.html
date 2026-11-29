@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook</title>
+<link rel="icon" href="../../assets/icons/unpixel-32.png">
+<link rel="stylesheet" href="notebook.css">
+<link rel="stylesheet" href="../overlay/flow/flow.css">
+<script src="../overlay/vendor/purify.min.js"></script>
+<script type="module" src="notebook.js"></script>
+</head>
+<body>
+<aside class="index">
+  <input id="search" class="search" type="search" placeholder="search" autocomplete="off" spellcheck="false" aria-label="Search notes">
+  <div id="entries" class="entries"></div>
+  <div class="bar">
+    <details id="views" class="views">
+      <summary aria-label="Order notes">···</summary>
+      <div class="menu">
+        <button type="button" data-view="newest" aria-pressed="true">newest first</button>
+        <button type="button" data-view="oldest" aria-pressed="false">oldest first</button>
+        <button type="button" data-view="topic" aria-pressed="false">by topic</button>
+        <button type="button" data-view="pictures" aria-pressed="false">pictures first</button>
+        <button type="button" data-view="activity" aria-pressed="false" class="later">activity</button>
+      </div>
+    </details>
+    <button type="button" id="quiz" class="quiz-pill" hidden>quiz</button>
+  </div>
+</aside>
+<main class="pane">
+  <div class="sheet">
+    <div id="page" class="page" tabindex="-1"></div>
+  </div>
+</main>
+</body>
+</html>

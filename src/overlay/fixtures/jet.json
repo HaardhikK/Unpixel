@@ -1,0 +1,136 @@
+{
+  "question": "How does a jet engine work?",
+  "assets": {
+    "a1": {
+      "svg": "assets/turbofan_exterior.svg",
+      "png": "assets/turbofan_exterior.webp",
+      "pngViewBox": "0 0 1024 688",
+      "at": 1.2,
+      "ms": 15800,
+      "layers": {
+        "interior": {
+          "svg": "assets/turbofan_interior.svg",
+          "png": "assets/turbofan_interior.webp",
+          "pngViewBox": "0 0 1024 688",
+          "at": 4
+        },
+        "exploded": {
+          "svg": "assets/turbofan_exploded.svg",
+          "png": "assets/turbofan_exploded.webp",
+          "pngViewBox": "0 0 1024 688",
+          "at": 46
+        }
+      }
+    },
+    "p2": {
+      "png": "assets/f35.webp",
+      "at": 4,
+      "ms": 14100
+    }
+  },
+  "script": {
+    "id": "demo-jet",
+    "topic": "how a jet engine works",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "turbofan"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "a turbofan jet engine, side view",
+        "labels": false,
+        "photo": false,
+        "kind": "drawing"
+      },
+      {
+        "id": "p2",
+        "request": "an F-35 fighter jet",
+        "labels": false,
+        "photo": true,
+        "kind": "drawing"
+      }
+    ],
+    "beats": [
+      {
+        "say": "Every jet engine does four jobs in order: suck, squeeze, bang and blow.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "Suck, squeeze, bang, blow"
+        }
+      },
+      {
+        "say": "Here is a turbofan from the side; the air comes in on the left.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "At the front, this intake lip guides the air into a huge fan.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "intake lip"
+        }
+      },
+      {
+        "say": "Just behind it, under these access panels, rows of blades squeeze the air forty times tighter.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "access panel"
+        }
+      },
+      {
+        "say": "The long nacelle holds the burners, where fuel burns in that dense air.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "nacelle"
+        }
+      },
+      {
+        "say": "The hot gas spins a turbine, and the turbine drives the fan.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Hot gas spins the turbine"
+        }
+      },
+      {
+        "say": "At the back, the gas rushes out through this ring.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "exhaust nozzle"
+        }
+      },
+      {
+        "say": "It streams past this cone, and that push moves the plane.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "exhaust cone"
+        }
+      },
+      {
+        "say": "A fighter like the F-35 uses the same idea with one big engine.",
+        "show": {
+          "type": "photo",
+          "asset": "p2",
+          "caption": "F-35 Lightning II"
+        }
+      }
+    ],
+    "followups": [
+      "What is an afterburner?",
+      "Why do airliners use turbofans?",
+      "How hot does the turbine get?"
+    ]
+  }
+}

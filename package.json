@@ -1,0 +1,21 @@
+{
+  "name": "unpixel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Windows desktop learning companion: ask about what is on your screen and get a spoken answer with F13 pictures that build in step with the voice, saved as notes.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/main/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "node scripts/main-test.mjs && node scripts/fixes-test.mjs && node scripts/pipeline-test.mjs && node scripts/trace-test.mjs && node scripts/timing-test.mjs && node scripts/progress-test.mjs && node scripts/shown-pdf-smoke.mjs && node scripts/source-motion-smoke.mjs && node scripts/layers-smoke.mjs --offline && node scripts/youtube-smoke.mjs --offline",
+    "smoke": "node scripts/smoke.mjs --dev"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}

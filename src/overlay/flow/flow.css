@@ -1,0 +1,92 @@
+@property --flow-ghost {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.flow-svg {
+  overflow: visible;
+  --flow-label-font: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/* Not yet introduced: a faint ghost of the shape (once ghost() has run), never any text. */
+.flow-svg .flow-pending { opacity: var(--flow-ghost) !important; }
+.flow-svg text.flow-pending { opacity: 0 !important; }
+.flow-svg .flow-ghostcopy { opacity: var(--flow-ghost); pointer-events: none; }
+.flow-svg .flow-off { display: none; }
+
+.flow-svg .flow-el { transform-box: fill-box; transform-origin: center; }
+.flow-svg .flow-bar { transform-origin: 50% 100%; stroke: none; }
+
+.flow-svg .flow-shape {
+  stroke: var(--flow-outline);
+  stroke-width: var(--flow-w);
+  stroke-linejoin: round;
+}
+.flow-svg .flow-dot { stroke-width: calc(var(--flow-w) * .7); }
+.flow-svg [data-flow-tone="0"] { fill: var(--flow-fill-0); }
+.flow-svg [data-flow-tone="1"] { fill: var(--flow-fill-1); }
+.flow-svg [data-flow-tone="2"] { fill: var(--flow-fill-2); }
+.flow-svg [data-flow-tone="3"] { fill: var(--flow-fill-3); }
+.flow-svg [data-flow-tone="key"] { fill: var(--flow-key); stroke: var(--flow-key-edge); }
+
+.flow-svg .flow-line,
+.flow-svg .flow-axis {
+  fill: none;
+  stroke: var(--flow-line);
+  stroke-width: var(--flow-w);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flow-svg .flow-axis { stroke: var(--flow-axis); }
+.flow-svg .flow-head {
+  fill: var(--flow-line);
+  stroke: var(--flow-line);
+  stroke-width: calc(var(--flow-w) * .5);
+  stroke-linejoin: round;
+}
+.flow-svg .flow-axis-head { fill: var(--flow-axis); stroke: var(--flow-axis); }
+.flow-svg .flow-grid { stroke: var(--flow-grid); }
+
+.flow-svg .flow-text { fill: var(--flow-ink); }
+.flow-svg .flow-text-on { fill: #ffffff; }
+.flow-svg .flow-text-quiet { fill: var(--flow-quiet); }
+
+/* Redrawn figures. */
+.flow-svg .flow-band { fill: var(--flow-band); }
+.flow-svg .flow-stage { fill: var(--flow-stage); }
+.flow-svg .flow-overlay {
+  fill: none;
+  stroke: var(--flow-band);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flow-svg .flow-overlay-head { fill: var(--flow-band); stroke: var(--flow-band); stroke-width: 1; stroke-linejoin: round; }
+.flow-svg .flow-fig-node { stroke: rgba(29, 31, 35, .2); stroke-width: var(--flow-w); stroke-linejoin: round; }
+.flow-svg .flow-label {
+  font-family: var(--flow-label-font);
+  font-weight: 500;
+  letter-spacing: .005em;
+  fill: var(--flow-ink);
+}
+.flow-svg .flow-caption {
+  font-family: var(--flow-label-font);
+  font-weight: 400;
+  fill: var(--flow-quiet);
+}
+.flow-svg .flow-glyph { fill: none; stroke: var(--flow-ink); stroke-linecap: round; stroke-linejoin: round; }
+
+/* Focus and signal. */
+.flow-svg .flow-halo {
+  fill: none;
+  stroke: var(--flow-accent);
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+.flow-svg .flow-signal { pointer-events: none; }
+.flow-svg .flow-trail { fill: none; stroke: var(--flow-accent); stroke-linecap: round; stroke-linejoin: round; }
+.flow-svg .flow-core { fill: #ffffff; stroke: var(--flow-accent); stroke-width: calc(var(--flow-w) * .9); }
+.flow-svg .flow-glow-stop { stop-color: var(--flow-accent); stop-opacity: .62; }
+.flow-svg .flow-glow-edge { stop-opacity: 0; }

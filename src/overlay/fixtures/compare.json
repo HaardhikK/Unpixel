@@ -1,0 +1,98 @@
+{
+  "question": "Is a business trip to London really that different from one to Munich?",
+  "assets": {},
+  "script": {
+    "id": "demo-compare",
+    "topic": "munich or london from berlin",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "munich"
+      },
+      {
+        "id": "c2",
+        "label": "london"
+      }
+    ],
+    "assets": [],
+    "beats": [
+      {
+        "say": "From Berlin both are short flights, but they're different kinds of trip.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "Munich: same country"
+        }
+      },
+      {
+        "say": "Munich stays inside Germany: same currency, no border checks.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Euro, no border checks"
+        }
+      },
+      {
+        "say": "A direct train gets you there in under five hours.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Direct train, under 5 hours"
+        }
+      },
+      {
+        "say": "And there's no time difference to think about.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Same time zone"
+        }
+      },
+      {
+        "say": "London crosses a border, and that changes the planning.",
+        "show": {
+          "type": "title",
+          "card": "c2",
+          "text": "London: across a border"
+        }
+      },
+      {
+        "say": "You need a passport and an electronic travel authorisation.",
+        "show": {
+          "type": "point",
+          "card": "c2",
+          "head": "Passport and ETA needed"
+        }
+      },
+      {
+        "say": "Prices are in pounds, so expenses need converting.",
+        "show": {
+          "type": "point",
+          "card": "c2",
+          "head": "Pounds, not euros"
+        }
+      },
+      {
+        "say": "And the clock goes back an hour when you land.",
+        "show": {
+          "type": "point",
+          "card": "c2",
+          "head": "One hour behind"
+        }
+      },
+      {
+        "say": "So plan for the border, not the distance.",
+        "show": {
+          "type": "tag",
+          "card": "c2",
+          "text": "Plan the border"
+        }
+      }
+    ],
+    "followups": [
+      "What is the UK ETA?",
+      "Is the train to London worth it?",
+      "How do I expense pounds?"
+    ]
+  }
+}

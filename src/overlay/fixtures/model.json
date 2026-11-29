@@ -1,0 +1,101 @@
+{
+  "question": "Draw me a jet engine.",
+  "assets": {
+    "a1": {
+      "svg": "assets/turbofan_exterior.svg",
+      "png": "assets/turbofan_exterior.webp",
+      "pngViewBox": "0 0 1024 688",
+      "at": 1.2,
+      "ms": 15800,
+      "layers": {
+        "interior": {
+          "svg": "assets/turbofan_interior.svg",
+          "png": "assets/turbofan_interior.webp",
+          "pngViewBox": "0 0 1024 688",
+          "at": 3
+        },
+        "exploded": {
+          "svg": "assets/turbofan_exploded.svg",
+          "png": "assets/turbofan_exploded.webp",
+          "pngViewBox": "0 0 1024 688",
+          "at": 5
+        }
+      }
+    }
+  },
+  "script": {
+    "id": "demo-model",
+    "kind": "picture",
+    "topic": "a turbofan",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "turbofan"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "a turbofan jet engine, side view",
+        "labels": false,
+        "photo": false,
+        "kind": "drawing"
+      }
+    ],
+    "beats": [
+      {
+        "say": "Here is a turbofan jet engine, drawn from the side.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "At the front, the intake lip guides the air in.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "intake lip"
+        }
+      },
+      {
+        "say": "Under these panels sit the compressor blades.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "access panel"
+        }
+      },
+      {
+        "say": "The long nacelle holds the burners.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "nacelle"
+        }
+      },
+      {
+        "say": "The gas leaves through this ring at the back,",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "exhaust nozzle"
+        }
+      },
+      {
+        "say": "and streams past the exhaust cone.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "exhaust cone"
+        }
+      }
+    ],
+    "followups": [
+      "How does the fan work?",
+      "Why is it so loud?",
+      "How hot does it get?"
+    ]
+  }
+}

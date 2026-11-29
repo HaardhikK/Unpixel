@@ -1,0 +1,116 @@
+{
+  "question": "Explain this figure to me in simple terms.",
+  "assets": {
+    "a1": {
+      "svg": "../flow/fixtures/transformer.svg",
+      "at": 1,
+      "ms": 9800
+    }
+  },
+  "script": {
+    "id": "demo-paper",
+    "topic": "the transformer",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "attention is all you need"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "the Transformer architecture figure",
+        "labels": true,
+        "photo": false,
+        "kind": "diagram",
+        "figure": true
+      }
+    ],
+    "beats": [
+      {
+        "say": "This figure is the whole Transformer, the model behind today's chatbots.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "The Transformer, block by block"
+        }
+      },
+      {
+        "say": "Here it is, redrawn from the paper.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "First, every word becomes a list of numbers, its embedding.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "embedding"
+        }
+      },
+      {
+        "say": "A positional encoding adds where in the sentence each word sits.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "positional encoding"
+        }
+      },
+      {
+        "say": "Then attention lets every word look at every other word.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "multi-head attention"
+        }
+      },
+      {
+        "say": "A small feed-forward network refines each word on its own.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "feed forward"
+        }
+      },
+      {
+        "say": "On the right, the decoder only looks back at the words it has already written.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "masked multi-head attention"
+        }
+      },
+      {
+        "say": "Finally a softmax picks the most likely next word.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "softmax"
+        }
+      },
+      {
+        "say": "Watch how a sentence flows through it.",
+        "show": {
+          "type": "flow",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "Attention is the part that made it famous.",
+        "show": {
+          "type": "focus",
+          "asset": "a1",
+          "match": "multi-head attention"
+        }
+      }
+    ],
+    "followups": [
+      "What does attention actually compute?",
+      "Why the positional encoding?",
+      "How is it trained?"
+    ]
+  }
+}

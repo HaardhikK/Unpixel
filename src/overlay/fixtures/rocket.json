@@ -1,0 +1,118 @@
+{
+  "question": "How does a rocket actually reach orbit?",
+  "assets": {
+    "a1": {
+      "svg": "assets/falcon9.svg",
+      "png": "assets/falcon9.png",
+      "pngViewBox": "211.67 -16.61 603.66 1148.73",
+      "at": 1.4,
+      "ms": 12960
+    }
+  },
+  "script": {
+    "id": "demo-rocket",
+    "topic": "how rockets reach orbit",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "falcon 9"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "a Falcon 9 rocket, full side view",
+        "labels": true,
+        "photo": false,
+        "kind": "drawing"
+      }
+    ],
+    "beats": [
+      {
+        "say": "Reaching orbit is not about going up. It is about going sideways, very fast.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "Orbit is sideways speed"
+        }
+      },
+      {
+        "say": "Here is the rocket that does it most often today, the Falcon 9.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "At the very top, the nose cone cuts through the air.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "nose cone"
+        }
+      },
+      {
+        "say": "Below it, the fairing holds the satellite and splits open once the air is thin.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "upper fairing"
+        }
+      },
+      {
+        "say": "This black band is the interstage, where the two stages let go of each other.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "interstage skirt"
+        }
+      },
+      {
+        "say": "On it sit the grid fins that steer the booster home.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "grid fin"
+        }
+      },
+      {
+        "say": "At the bottom, nine engines push the whole stack off the pad.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "engine nozzle"
+        }
+      },
+      {
+        "say": "Within a minute it tilts over and trades height for speed.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Pitch over early, build speed sideways"
+        }
+      },
+      {
+        "say": "The second stage burns until it falls around the Earth.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Fast enough to fall around the Earth"
+        }
+      },
+      {
+        "say": "So orbit is a speed you keep: about seven point eight kilometres a second.",
+        "show": {
+          "type": "tag",
+          "card": "c1",
+          "text": "7.8 km/s"
+        }
+      }
+    ],
+    "followups": [
+      "Why do rockets use stages?",
+      "How does the booster land?",
+      "What keeps the ISS up there?"
+    ]
+  }
+}

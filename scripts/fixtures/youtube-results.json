@@ -1,0 +1,9 @@
+{
+  "comment": "Recorded shape of a youtube.com search; titles and video ids are neutral placeholders.",
+  "id": "Vid0000test",
+  "results": [
+    { "title": "Car engines - playlist", "url": "https://www.youtube.com/playlist?list=PLx" },
+    { "title": "How a Car Engine Works - YouTube", "url": "https://www.youtube.com/watch?v=Vid0000test" },
+    { "title": "How a Car Engine Works (part 2)", "url": "https://www.youtube.com/watch?v=Vid0000part" }
+  ]
+}

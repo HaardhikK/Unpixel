@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 561" width="640" height="561" role="img" aria-labelledby="dv7b6d8d-t dv7b6d8d-d" font-family="Saans, 'Helvetica Neue', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="dv7b6d8d-t">RNN vs. Transformer word processing</title>
+<desc id="dv7b6d8d-d">Flowchart: RNN vs. Transformer word processing. 11 steps, 1 decision, 1 loop back. Start → Initialize hidden state, Read all words in parallel; Initialize hidden state → Read next word; Read next word → Update hidden state; Update hidden state → All words read?; All words read? → No: Read next word, Yes: Output sequence; Output sequence → End; Read all words in parallel → Embed words and add position codes; Embed words and add position codes → Compute self-attention across all words; Compute self-attention across all words → Output sequence; Output sequence → End.</desc>
+<rect width="640" height="561" fill="#ffffff" data-role="background"/>
+<!--Title--><g data-part="title" data-role="title"><title>Title</title>
+<text x="320" y="31.4" font-size="15" font-weight="500" fill="#000000" text-anchor="middle" data-role="title">RNN vs. Transformer word processing</text>
+</g>
+<!--Legend--><g data-part="legend" data-role="legend"><title>Legend</title>
+<!--Legend: RNN (sequential)--><g data-part="group-rnn-sequential" data-role="legend"><title>Legend: RNN (sequential)</title>
+<rect x="205.56" y="49.5" width="9" height="9" fill="#ebebeb" stroke="#000000" stroke-width="1"/>
+<text x="220.06" y="57.96" font-size="11" fill="#000000" data-role="legend">RNN (sequential)</text>
+</g>
+<!--Legend: Transformer (parallel)--><g data-part="group-transformer-parallel" data-role="legend"><title>Legend: Transformer (parallel)</title>
+<rect x="315.93" y="49.5" width="9" height="9" fill="#d9d9d9" stroke="#000000" stroke-width="1"/>
+<text x="330.43" y="57.96" font-size="11" fill="#000000" data-role="legend">Transformer (parallel)</text>
+</g>
+</g>
+<g transform="translate(150 73.2)"><g stroke-linejoin="miter"><!--Start → Initialize hidden state--><g data-part="start.initialize-hidden-state"><title>Start → Initialize hidden state</title>
+<path d="M96 30L96 55.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Start → Read all words in parallel--><g data-part="start.read-all-words-in-parallel"><title>Start → Read all words in parallel</title>
+<path d="M96 42L268 42L268 55.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Initialize hidden state → Read next word--><g data-part="initialize-hidden-state.read-next-word"><title>Initialize hidden state → Read next word</title>
+<path d="M96 92L96 124.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Read next word → Update hidden state--><g data-part="read-next-word.update-hidden-state"><title>Read next word → Update hidden state</title>
+<path d="M96 161L96 200.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Update hidden state → All words read?--><g data-part="update-hidden-state.all-words-read"><title>Update hidden state → All words read?</title>
+<path d="M96 237L96 269.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--All words read? → Read next word (No)--><g data-part="all-words-read.read-next-word"><title>All words read? → Read next word (No)</title>
+<path d="M40 304.8L0 304.8L0 145L19.8 145" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--All words read? → Output sequence (Yes)--><g data-part="all-words-read.output-sequence"><title>All words read? → Output sequence (Yes)</title>
+<path d="M96 335.6L96 371.4" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Output sequence → End--><g data-part="output-sequence.end"><title>Output sequence → End</title>
+<path d="M96 407.6L96 433.4" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Read all words in parallel → Embed words and add position codes--><g data-part="read-all-words-in-parallel.embed-words-and-add-position-codes"><title>Read all words in parallel → Embed words and add position codes</title>
+<path d="M268 92L268 117.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Embed words and add position codes → Compute self-attention across all words--><g data-part="embed-words-and-add-position-codes.compute-self-attention-across-all-words"><title>Embed words and add position codes → Compute self-attention across all words</title>
+<path d="M268 168L268 193.8" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Compute self-attention across all words → Output sequence--><g data-part="compute-self-attention-across-all-words.output-sequence-2"><title>Compute self-attention across all words → Output sequence</title>
+<path d="M268 244L268 284.6" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g><!--Output sequence → End--><g data-part="output-sequence-2.end"><title>Output sequence → End</title>
+<path d="M268 320.8L268 419.6L96 419.6" fill="none" stroke="#000000" stroke-width="1.5"/>
+</g></g><!--Start--><g data-part="start"><title>Start</title><rect x="64" y="0" width="64" height="30" rx="15" fill="#ffcf22" stroke="#000000" stroke-width="1.5"/><text x="96" y="18.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Start</text></g><!--Initialize hidden state (RNN (sequential))--><g data-part="initialize-hidden-state"><title>Initialize hidden state (RNN (sequential))</title><rect x="24" y="60" width="144" height="32" fill="#ebebeb" stroke="#000000" stroke-width="1.5"/><text x="96" y="79.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Initialize hidden state</text></g><!--Read next word (RNN (sequential))--><g data-part="read-next-word"><title>Read next word (RNN (sequential))</title><rect x="24" y="129" width="144" height="32" fill="#ebebeb" stroke="#000000" stroke-width="1.5"/><text x="96" y="148.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Read next word</text></g><!--Update hidden state (RNN (sequential))--><g data-part="update-hidden-state"><title>Update hidden state (RNN (sequential))</title><rect x="24" y="205" width="144" height="32" fill="#ebebeb" stroke="#000000" stroke-width="1.5"/><text x="96" y="224.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Update hidden state</text></g><!--All words read? (RNN (sequential))--><g data-part="all-words-read"><title>All words read? (RNN (sequential))</title><path d="M96 274L152 304.8L96 335.6L40 304.8Z" fill="#ebebeb" stroke="#000000" stroke-width="1.5"/><text x="96" y="308.77" font-size="11" fill="#000000" text-anchor="middle" data-role="label">All words read?</text></g><!--Output sequence (RNN (sequential))--><g data-part="output-sequence"><title>Output sequence (RNN (sequential))</title><path d="M34 375.6L168 375.6L158 407.6L24 407.6Z" fill="#ebebeb" stroke="#000000" stroke-width="1.5"/><text x="96" y="395.57" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Output sequence</text></g><!--Read all words in parallel (Transformer (parallel))--><g data-part="read-all-words-in-parallel"><title>Read all words in parallel (Transformer (parallel))</title><rect x="196" y="60" width="144" height="32" fill="#d9d9d9" stroke="#000000" stroke-width="1.5"/><text x="268" y="79.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Read all words in parallel</text></g><!--Embed words and add position codes (Transformer (parallel))--><g data-part="embed-words-and-add-position-codes"><title>Embed words and add position codes (Transformer (parallel))</title><rect x="196" y="122" width="144" height="46" fill="#d9d9d9" stroke="#000000" stroke-width="1.5"/><text x="268" y="141.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Embed words and</text><text x="268" y="155.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">add position codes</text></g><!--Compute self-attention across all words (Transformer (parallel))--><g data-part="compute-self-attention-across-all-words"><title>Compute self-attention across all words (Transformer (parallel))</title><rect x="196" y="198" width="144" height="46" fill="#d9d9d9" stroke="#000000" stroke-width="1.5"/><text x="268" y="217.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Compute self-attention</text><text x="268" y="231.97" font-size="11" fill="#000000" text-anchor="middle" data-role="label">across all words</text></g><!--Output sequence (Transformer (parallel))--><g data-part="output-sequence-2"><title>Output sequence (Transformer (parallel))</title><path d="M206 288.8L340 288.8L330 320.8L196 320.8Z" fill="#d9d9d9" stroke="#000000" stroke-width="1.5"/><text x="268" y="308.77" font-size="11" fill="#000000" text-anchor="middle" data-role="label">Output sequence</text></g><!--End--><g data-part="end"><title>End</title><rect x="64" y="437.6" width="64" height="30" rx="15" fill="#ffcf22" stroke="#000000" stroke-width="1.5"/><text x="96" y="456.57" font-size="11" fill="#000000" text-anchor="middle" data-role="label">End</text></g><!--Start → Initialize hidden state--><g data-part="start.initialize-hidden-state"><title>Start → Initialize hidden state</title>
+<path d="M96 60L93.25 53L98.75 53Z" fill="#000000"/>
+</g><!--Start → Read all words in parallel--><g data-part="start.read-all-words-in-parallel"><title>Start → Read all words in parallel</title>
+<path d="M268 60L265.25 53L270.75 53Z" fill="#000000"/>
+</g><!--Initialize hidden state → Read next word--><g data-part="initialize-hidden-state.read-next-word"><title>Initialize hidden state → Read next word</title>
+<path d="M96 129L93.25 122L98.75 122Z" fill="#000000"/>
+</g><!--Read next word → Update hidden state--><g data-part="read-next-word.update-hidden-state"><title>Read next word → Update hidden state</title>
+<path d="M96 205L93.25 198L98.75 198Z" fill="#000000"/>
+</g><!--Update hidden state → All words read?--><g data-part="update-hidden-state.all-words-read"><title>Update hidden state → All words read?</title>
+<path d="M96 274L93.25 267L98.75 267Z" fill="#000000"/>
+</g><!--All words read? → Read next word (No)--><g data-part="all-words-read.read-next-word"><title>All words read? → Read next word (No)</title>
+<path d="M24 145L17 147.75L17 142.25Z" fill="#000000"/>
+</g><!--All words read? → Output sequence (Yes)--><g data-part="all-words-read.output-sequence"><title>All words read? → Output sequence (Yes)</title>
+<path d="M96 375.6L93.25 368.6L98.75 368.6Z" fill="#000000"/>
+</g><!--Output sequence → End--><g data-part="output-sequence-2.end"><title>Output sequence → End</title>
+<path d="M96 437.6L93.25 430.6L98.75 430.6Z" fill="#000000"/>
+</g><!--Read all words in parallel → Embed words and add position codes--><g data-part="read-all-words-in-parallel.embed-words-and-add-position-codes"><title>Read all words in parallel → Embed words and add position codes</title>
+<path d="M268 122L265.25 115L270.75 115Z" fill="#000000"/>
+</g><!--Embed words and add position codes → Compute self-attention across all words--><g data-part="embed-words-and-add-position-codes.compute-self-attention-across-all-words"><title>Embed words and add position codes → Compute self-attention across all words</title>
+<path d="M268 198L265.25 191L270.75 191Z" fill="#000000"/>
+</g><!--Compute self-attention across all words → Output sequence--><g data-part="compute-self-attention-across-all-words.output-sequence-2"><title>Compute self-attention across all words → Output sequence</title>
+<path d="M268 288.8L265.25 281.8L270.75 281.8Z" fill="#000000"/>
+</g><!--All words read? → Read next word (No)--><g data-part="all-words-read.read-next-word" data-role="label"><title>All words read? → Read next word (No)</title>
+<text x="18.85" y="298.77" font-size="11" fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="label">No</text>
+</g><!--All words read? → Output sequence (Yes)--><g data-part="all-words-read.output-sequence" data-role="label"><title>All words read? → Output sequence (Yes)</title>
+<text x="102" y="349.57" font-size="11" fill="#000000" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke" data-role="label">Yes</text>
+</g></g>
+</svg>

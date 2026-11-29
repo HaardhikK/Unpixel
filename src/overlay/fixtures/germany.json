@@ -1,0 +1,92 @@
+{
+  "question": "What's the best way to see Germany's big cities by train?",
+  "assets": {
+    "a1": {
+      "svg": "assets/map_de.svg",
+      "at": 1.6,
+      "ms": 4010
+    }
+  },
+  "script": {
+    "id": "demo-germany",
+    "topic": "germany's big cities by rail",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "germany by rail"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "map of Germany with Berlin, Hamburg and Munich marked",
+        "labels": false,
+        "photo": false,
+        "kind": "map"
+      }
+    ],
+    "beats": [
+      {
+        "say": "Germany's three biggest cities sit in a rough triangle.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "Hamburg, Berlin, Munich"
+        }
+      },
+      {
+        "say": "Here's where they are.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "Berlin, the capital, sits out in the east.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Berlin"
+        }
+      },
+      {
+        "say": "Hamburg is the port in the north, under two hours away.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Hamburg"
+        }
+      },
+      {
+        "say": "Munich is far to the south, about four hours on the fast line.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Munich"
+        }
+      },
+      {
+        "say": "Book a few weeks ahead and saver fares beat flying.",
+        "show": {
+          "type": "point",
+          "card": "c1",
+          "head": "Book early: saver fares sell out"
+        }
+      },
+      {
+        "say": "The Deutschlandticket covers regional trains, not the ICE.",
+        "show": {
+          "type": "tag",
+          "card": "c1",
+          "text": "Regional only"
+        }
+      }
+    ],
+    "followups": [
+      "Is a rail pass worth it?",
+      "What should I see in Hamburg?",
+      "How fast is the ICE?"
+    ]
+  }
+}

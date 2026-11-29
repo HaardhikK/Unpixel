@@ -1,0 +1,276 @@
+/* Cards: plain white windows */
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--card-w);
+  will-change: transform, height;
+}
+
+/* The sheet is exactly the card's eased height: new content is uncovered as the card grows, so the
+   white never jumps taller in one frame. */
+.sheet {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, .06);
+  border-radius: var(--r-card);
+  background: var(--sheet);
+  box-shadow: 0 2px 6px rgba(10, 14, 20, .12), 0 18px 40px -16px rgba(10, 14, 20, .45);
+}
+
+.titlebar {
+  height: 1.7rem;
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  padding: 0 1rem;
+  background: #f5f6f8;
+  color: #8a9099;
+  font: 400 var(--fs-chip)/1.7rem var(--ui);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) 1rem;
+  font-family: var(--hand);
+}
+/* A tall, narrow drawing stands at the right with the lines beside it. */
+.sheet-body.flowing { display: flow-root; }
+.sheet-body.flowing > .item { margin-bottom: var(--sp-2); }
+.sheet-body.flowing > .item:last-child { margin-bottom: 0; }
+.sheet-body.flowing > .picture.tall { float: right; margin: 0 0 var(--sp-2) var(--sp-3); }
+
+.item { margin: 0; }
+
+
+.t-head {
+  font: 700 var(--fs-title)/1.2 var(--hand);
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.point { display: grid; grid-template-columns: .5rem 1fr; gap: .75rem; align-items: baseline; }
+.p-mark { width: .5rem; height: .5rem; border-radius: 50%; background: var(--ink); transform: translateY(-.1em); }
+.p-text { font: 400 var(--fs-point)/1.4 var(--hand); color: var(--ink); text-wrap: pretty; }
+
+.tags { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.tag {
+  padding: .12rem .7rem .2rem;
+  border: 1px solid rgba(0, 0, 0, .14);
+  border-radius: var(--r-small);
+  background: var(--sheet);
+  color: var(--ink);
+  font: 400 var(--fs-caption)/1.35 var(--hand);
+}
+
+/* Pictures sit straight on the white */
+.picture { display: flex; flex-direction: column; align-items: center; }
+.pic-box { position: relative; }
+
+/* Hover: the part's own shape, a faint tint inside a 2 px outline. */
+.pic-svg :is(.lit-part, .picked-part) :is(path, polygon, rect, circle, ellipse) {
+  stroke: var(--blue) !important;
+  stroke-width: 2px;
+  stroke-opacity: .9;
+  vector-effect: non-scaling-stroke;
+}
+.pic-svg.shaded :is(.lit-part, .picked-part) :is(path, polygon, rect, circle, ellipse) { opacity: 1 !important; fill: var(--blue) !important; fill-opacity: .1; }
+.pic-layer.painted :is(.lit-part, .picked-part) :is(path, polygon, rect, circle, ellipse) { opacity: 1 !important; fill: var(--blue) !important; fill-opacity: .1; }
+.pic-svg:not([data-apart]) > [data-layer="exploded"] { pointer-events: none; }
+.pic-svg.shaded { overflow: hidden; }
+.pic-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* The shaded pictures never take the pointer (their boxes reach past the drawing); the invisible part
+   shapes over them carry hover, clicks and dragging. */
+.pic-svg image { pointer-events: none; }
+.pic-svg text { font-family: var(--ui); }
+
+.pic-labels { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.lb-text { font-family: var(--hand); fill: var(--ink); }
+.lb-leader { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
+.lb-halo { fill: none; stroke: var(--sheet); stroke-width: 4; stroke-linecap: round; opacity: .8; }
+.lb-dot { fill: var(--ink); }
+
+/* The placeholder where a picture is being made */
+.placeholder {
+  position: absolute;
+  inset: 4%;
+  overflow: hidden;
+  border-radius: var(--r-small);
+  background: rgba(80, 100, 130, .055);
+}
+.ph-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  animation: sheen 2.8s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.placeholder.slow .ph-sheen { animation-duration: 4.6s; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .ph-sheen { animation: none; opacity: 0; } }
+.placeholder.failed .ph-sheen { animation: none; opacity: 0; transition: opacity .4s ease; }
+
+@keyframes sheen {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(240%); }
+}
+
+/* Pictures beside the cards: a plain rounded picture with a thin white border, or for a cutout no
+   frame at all, a thin white edge round the subject and a soft shadow under it. The caption is a
+   small white pill beneath. */
+.photo { position: absolute; left: 0; top: 0; margin: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; }
+
+.ph-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 3px solid var(--sheet);
+  border-radius: var(--r-card);
+  background: #f6f7f8;
+  box-shadow: 0 2px 6px rgba(10, 14, 20, .14), 0 18px 36px -18px rgba(10, 14, 20, .55);
+  transition: transform .12s var(--ease), box-shadow .12s var(--ease);
+}
+.ph-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.photo.cutout:not(.stacked) .ph-frame { overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.photo.cutout:not(.stacked) .ph-img {
+  object-fit: contain;
+  filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff)
+    drop-shadow(0 10px 10px rgba(10, 14, 20, .32));
+}
+
+.ph-caption {
+  max-width: 100%;
+  margin-top: var(--sp-2);
+  padding: .14rem .7rem .2rem;
+  border-radius: var(--r-pill);
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 2px 8px -3px rgba(10, 14, 20, .4);
+  font: 400 var(--fs-caption)/1.35 var(--hand);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ph-caption:empty { visibility: hidden; }
+
+/* A fanned stack: every card a rounded square tile, cutouts on a pale ground. */
+.photo.stacked { cursor: pointer; transition: opacity .3s ease; }
+.photo.stacked .ph-frame { aspect-ratio: 1; }
+/* Only the front card of a stack shows its caption. */
+.photo.stacked .ph-caption { transition: opacity .25s ease; }
+.photo.stacked:not(.front) .ph-caption { opacity: 0; }
+.photo.stacked.cutout .ph-img { object-fit: contain; padding: 7%; }
+/* Once a drawing can be looked into or taken apart, a quiet note says so until it is first used. */
+.layer-hint {
+  display: block;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: .12rem .62rem .16rem;
+  border: 1px solid rgba(0, 0, 0, .12);
+  border-radius: var(--r-pill);
+  background: var(--sheet);
+  color: var(--ink-2);
+  font: 400 var(--fs-chip)/1.3 var(--ui);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .5s var(--ease);
+}
+.layer-hint.on { opacity: 1; }
+/* In the slider's row it is just its quiet label. */
+.apart .layer-hint { margin: 0 var(--sp-1) 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+/* The take-apart slider under a picture that comes apart: thin ticks that light up to the handle. */
+.apart {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--sp-1);
+  padding: .2rem .1rem;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+  border-radius: var(--r-small);
+}
+.apart:focus-visible { box-shadow: 0 0 0 2px var(--blue); }
+.apart-ticks { flex: none; width: 10rem; display: flex; justify-content: space-between; align-items: center; height: .9rem; }
+.apart-tick {
+  width: 1.5px;
+  height: 55%;
+  border-radius: 1px;
+  background: rgba(29, 31, 35, .22);
+  transition: background-color .12s ease, height .12s ease;
+}
+.apart-tick:nth-child(6n + 1) { height: 85%; }
+.apart-tick.on { background: var(--ink); }
+.apart.held .apart-tick.on { height: 75%; }
+.apart.held .apart-tick.on:nth-child(6n + 1) { height: 100%; }
+.apart-num { min-width: 2.2em; text-align: right; color: var(--ink-2); font: 500 var(--fs-chip)/1 var(--ui); font-variant-numeric: tabular-nums; }
+/* A draw-only answer: the model floats on the desktop, no card; a white edge round its silhouette and
+   a soft shadow keep it legible on any background. */
+.card.bare .sheet { overflow: visible; border: 0; background: none; box-shadow: none; }
+.card.bare .titlebar { display: none; }
+.card.bare .sheet-body { padding: 0; }
+.card.bare .pic-svg { overflow: visible; }
+/* The model's white edge (a still image, see sticker.js) comes in once the whole picture is there. */
+.pic-edge { opacity: 0; transition: opacity .6s var(--ease); }
+.pic-svg.whole > .pic-edge { opacity: 1; }
+.card.bare .lb-text { paint-order: stroke; stroke: var(--sheet); stroke-width: 3.5px; stroke-linejoin: round; }
+.card.bare .apart, .card.bare .layer-hint { background: var(--sheet); box-shadow: 0 2px 8px -3px rgba(10, 14, 20, .4); }
+.card.bare .apart { padding: .25rem .7rem; border-radius: var(--r-pill); }
+.card.lifted.bare .sheet { transform: none; box-shadow: none; }
+
+/* Stepping a moving diagram by hand, once its answer is over */
+.steps-ctl {
+  position: absolute;
+  right: var(--sp-2);
+  bottom: var(--sp-2);
+  display: flex;
+  gap: var(--sp-1);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .4s var(--ease);
+}
+.steps-ctl.on { opacity: 1; pointer-events: auto; }
+.step-btn {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, .14);
+  border-radius: 50%;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 0 2px 6px -2px rgba(10, 14, 20, .35);
+  cursor: pointer;
+  touch-action: none;
+  transition: box-shadow .15s ease, background-color .15s ease;
+}
+.step-btn svg { width: 55%; height: 55%; }
+.step-btn:hover { background: #f6f7f9; }
+.step-btn.pulled { box-shadow: 0 1px 2px rgba(10, 14, 20, .3); }
+.step-btn.again { color: var(--ink-2); }
+.step-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Cards and photos can be picked up and moved */
+.card, .photo { cursor: grab; }
+.pic-svg [data-name], .apart, .pill { cursor: pointer; }
+.apart { cursor: ew-resize; }
+html.dragging, html.dragging * { cursor: grabbing !important; }
+.sheet { transition: transform .12s var(--ease), box-shadow .12s var(--ease); }
+.card.lifted .sheet { transform: scale(1.01); box-shadow: 0 4px 10px rgba(10, 14, 20, .16), 0 30px 60px -20px rgba(10, 14, 20, .55); }
+.photo.lifted .ph-frame { transform: scale(1.01); box-shadow: 0 4px 10px rgba(10, 14, 20, .2), 0 30px 60px -20px rgba(10, 14, 20, .6); }
+
+.pic-box > :not(.pic-svg) { transition: opacity .2s ease; }
+/* Taken apart, the drawing's own labels would point at nothing. */
+.pic-box.taken-apart > :not(.pic-svg) { opacity: 0; }

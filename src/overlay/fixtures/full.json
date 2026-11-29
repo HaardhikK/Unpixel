@@ -1,0 +1,183 @@
+{
+  "question": "What different engines get things into the sky?",
+  "stream": true,
+  "assets": {
+    "a1": {
+      "svg": "assets/falcon9.svg",
+      "png": "assets/falcon9.png",
+      "pngViewBox": "211.67 -16.61 603.66 1148.73",
+      "at": 1.4,
+      "ms": 12960
+    },
+    "a2": {
+      "svg": "assets/exploded_jet_engine.svg",
+      "at": 2.0,
+      "ms": 21400
+    },
+    "a3": {
+      "svg": "assets/map_de.svg",
+      "at": 2.6,
+      "ms": 4010
+    },
+    "p1": {
+      "png": "assets/turbofan.webp",
+      "at": 3.4,
+      "ms": 15800
+    },
+    "p2": {
+      "png": "assets/f35.webp",
+      "at": 4.0,
+      "ms": 14100
+    }
+  },
+  "script": {
+    "id": "demo-full",
+    "topic": "engines that fly",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "falcon 9"
+      },
+      {
+        "id": "c2",
+        "label": "turbofan"
+      },
+      {
+        "id": "c3",
+        "label": "short hops"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "a Falcon 9 rocket, full side view",
+        "labels": true,
+        "photo": false,
+        "kind": "drawing"
+      },
+      {
+        "id": "a2",
+        "request": "exploded view of a jet engine",
+        "labels": false,
+        "photo": false,
+        "kind": "drawing"
+      },
+      {
+        "id": "a3",
+        "request": "map of Germany with Berlin, Hamburg and Munich marked",
+        "labels": false,
+        "photo": false,
+        "kind": "map"
+      },
+      {
+        "id": "p1",
+        "request": "a turbofan engine on a test stand",
+        "labels": false,
+        "photo": true,
+        "kind": "drawing"
+      },
+      {
+        "id": "p2",
+        "request": "an F-35 fighter jet",
+        "labels": false,
+        "photo": true,
+        "kind": "drawing"
+      }
+    ],
+    "beats": [
+      {
+        "say": "A rocket carries its own oxygen, so it works where there's no air.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "Rockets bring their own air"
+        }
+      },
+      {
+        "say": "Here's the most flown one today.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "The payload rides under the nose cone.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "nose cone"
+        }
+      },
+      {
+        "say": "Nine engines at the bottom lift the whole stack.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "engine nozzle"
+        }
+      },
+      {
+        "say": "A jet engine breathes the air around it instead.",
+        "show": {
+          "type": "title",
+          "card": "c2",
+          "text": "Jets breathe the air"
+        }
+      },
+      {
+        "say": "Taken apart, it's a row of fans and blades on one shaft.",
+        "show": {
+          "type": "picture",
+          "card": "c2",
+          "asset": "a2"
+        }
+      },
+      {
+        "say": "This is one on a test stand.",
+        "show": {
+          "type": "photo",
+          "asset": "p1",
+          "caption": "Turbofan on a test stand"
+        }
+      },
+      {
+        "say": "Inside Germany, most flights are short hops.",
+        "show": {
+          "type": "title",
+          "card": "c3",
+          "text": "Short hops"
+        }
+      },
+      {
+        "say": "Here are the three big cities.",
+        "show": {
+          "type": "picture",
+          "card": "c3",
+          "asset": "a3"
+        }
+      },
+      {
+        "say": "A fighter jet packs one very large engine.",
+        "show": {
+          "type": "photo",
+          "asset": "p2",
+          "caption": "F-35 Lightning II"
+        }
+      },
+      {
+        "say": "Rockets for space, jets for the sky.",
+        "show": {
+          "type": "tag",
+          "card": "c1",
+          "text": "7.8 km/s to orbit"
+        }
+      }
+    ],
+    "followups": [
+      "Why do rockets use stages?",
+      "How hot does a turbine get?",
+      "Is the train faster than flying?"
+    ]
+  }
+}

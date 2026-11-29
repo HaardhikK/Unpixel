@@ -1,0 +1,153 @@
+{
+  "question": "What happened to Berlin between the Brandenburg Gate and reunification?",
+  "stream": true,
+  "assets": {
+    "a1": {
+      "svg": "assets/timeline.svg",
+      "at": 1.1,
+      "ms": 2270
+    },
+    "p1": {
+      "png": "assets/brandenburg_gate.webp",
+      "at": 3.0,
+      "ms": 15200
+    },
+    "p2": {
+      "png": "assets/berlin_wall.webp",
+      "at": 4.0,
+      "ms": 16100
+    }
+  },
+  "script": {
+    "id": "demo-berlin",
+    "topic": "berlin, divided and reunited",
+    "cards": [
+      {
+        "id": "c1",
+        "label": "berlin"
+      },
+      {
+        "id": "c2",
+        "label": "the wall"
+      }
+    ],
+    "assets": [
+      {
+        "id": "a1",
+        "request": "timeline of Berlin: 1791 Brandenburg Gate completed, 1961 Berlin Wall built, 1989 Wall opens, 1990 Germany reunites",
+        "labels": false,
+        "photo": false,
+        "kind": "chart"
+      },
+      {
+        "id": "p1",
+        "request": "the Brandenburg Gate",
+        "labels": false,
+        "photo": true,
+        "kind": "drawing"
+      },
+      {
+        "id": "p2",
+        "request": "a segment of the Berlin Wall",
+        "labels": false,
+        "photo": true,
+        "kind": "drawing"
+      }
+    ],
+    "beats": [
+      {
+        "say": "Berlin's last two centuries are a city split in two, then stitched back.",
+        "show": {
+          "type": "title",
+          "card": "c1",
+          "text": "Split, then stitched back"
+        }
+      },
+      {
+        "say": "Four dates tell most of it.",
+        "show": {
+          "type": "picture",
+          "card": "c1",
+          "asset": "a1"
+        }
+      },
+      {
+        "say": "In 1791 the Brandenburg Gate was finished.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Brandenburg Gate completed"
+        }
+      },
+      {
+        "say": "This is the gate, still standing at the heart of the city.",
+        "show": {
+          "type": "photo",
+          "asset": "p1",
+          "caption": "Brandenburg Gate"
+        }
+      },
+      {
+        "say": "In August 1961, East Germany sealed the border overnight.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Berlin Wall built"
+        }
+      },
+      {
+        "say": "The wall ran for a hundred and fifty-five kilometres around West Berlin.",
+        "show": {
+          "type": "title",
+          "card": "c2",
+          "text": "155 km of concrete"
+        }
+      },
+      {
+        "say": "Each slab looked like this, almost four metres tall.",
+        "show": {
+          "type": "photo",
+          "asset": "p2",
+          "caption": "A wall segment"
+        }
+      },
+      {
+        "say": "Behind it lay a death strip patrolled by guards.",
+        "show": {
+          "type": "point",
+          "card": "c2",
+          "head": "A death strip between two walls"
+        }
+      },
+      {
+        "say": "In November 1989 the crossings opened.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Wall opens"
+        }
+      },
+      {
+        "say": "Less than a year later Germany was one country again.",
+        "show": {
+          "type": "reveal",
+          "asset": "a1",
+          "match": "Germany reunites"
+        }
+      },
+      {
+        "say": "In all, the wall stood for twenty-eight years.",
+        "show": {
+          "type": "tag",
+          "card": "c2",
+          "text": "Stood 28 years"
+        }
+      }
+    ],
+    "followups": [
+      "Why was the wall built?",
+      "What was Checkpoint Charlie?",
+      "Where can I still see the wall?"
+    ]
+  }
+}
