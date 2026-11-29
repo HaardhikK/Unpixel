@@ -1,6 +1,7 @@
 // The app: hotkeys, tray, overlay and notebook windows, and one question at a time from key press to idle.
 import { app, dialog, globalShortcut } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns';
 import path from 'node:path';
 import { wireBridge } from './bridge.mjs';
 import { createBackdrop } from './backdrop.mjs';
@@ -149,6 +150,8 @@ async function run(text, trace = createTrace(randomUUID())) {
   attachment = null;
   const { ctrl, speechDone } = begin();
   lastRun = ctrl;
+  // The voice service's name is resolved now, so its first connection does not wait on a cold lookup.
+  if (!OFFLINE) lookup('api.gradium.ai', () => {});
   // Earlier notes are looked up while the screen is read and the research runs.
   const memory = OFFLINE ? [] : store.recall(text, { trace }).catch((err) => (log('recall failed:', err.message), []));
   const out = (name, payload) => {

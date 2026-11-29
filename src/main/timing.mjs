@@ -46,7 +46,7 @@ export const F13_GAP_MS = 600; // F13 allows two requests a second per account
 export const F13_RETRY_MS = 1200; // wait before the one retry after a 429
 
 // Speech (Gradium).
-export const SPEECH_CONNECT_MS = 5000; // a socket that has not opened by then fails
+export const SPEECH_CONNECT_MS = 12_000; // a socket that has not opened by then fails (a cold name lookup can take seconds)
 export const SPEECH_STALL_MS = 8000; // a session that goes quiet this long after its text fails, so speech always ends
 export const STT_FLUSH_MS = 2000; // the final transcript after the last audio
 export const SPEECH_DONE_MS = 2000; // idle follows the overlay's speech-done, or this long after playback should end

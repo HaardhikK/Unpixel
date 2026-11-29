@@ -109,7 +109,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   s.end();
   await assert.rejects(s.done, /no connection within/);
   const took = Date.now() - t0;
-  assert.ok(took >= 4900 && took < 6000, `connect timeout after ${took} ms`);
+  assert.ok(took >= 11900 && took < 13000, `connect timeout after ${took} ms`);
   const { createSpeech } = await import('../src/main/pipeline/speak.mjs');
   const quiet = new EventEmitter();
   quiet.say = () => {};
