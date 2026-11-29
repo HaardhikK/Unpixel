@@ -10,8 +10,12 @@ const DATE = /^\s*(c\.\s*)?[-–]?\d{1,4}(s|\s*(bce?|ce|ad))?\s*$/i;
 const overlap = (a, b, m = 0) => a.x0 < b.x1 + m && b.x0 < a.x1 + m && a.y0 < b.y1 + m && b.y0 < a.y1 + m;
 
 export function createChartText(svg, model, { setAttr }) {
-  const owners = new Map();
-  for (const n of model.nodes) for (const t of n.texts) owners.set(t, n);
+  // Each node's own shapes, measured once: the node boxes grow later to take in their text.
+  const owners = new Map(), shapes = new Map();
+  for (const n of model.nodes) {
+    for (const t of n.texts) owners.set(t, n);
+    shapes.set(n, unionBox(n.shapes.map((el) => rootBox(svg, el))) || n.box);
+  }
   const all = [
     ...model.nodes.flatMap((n) => n.texts),
     ...model.edges.flatMap((e) => e.texts),
@@ -40,19 +44,19 @@ export function createChartText(svg, model, { setAttr }) {
     b.box = unionBox(b.els.map((t) => rootBox(svg, t)));
     b.anchor = { x: +p.getAttribute('x') || 0, y: +p.getAttribute('y') || 0, side: p.getAttribute('text-anchor') || 'start' };
     sizes.push((parseFloat(getComputedStyle(p).fontSize) || 11) * k);
-    const n = b.owner, c = boxCenter(b.box);
+    const n = b.owner, c = boxCenter(b.box), nb = n && shapes.get(n);
     const holder = n?.shapes.map((s) => rootBox(svg, s)).find((h) => c.x > h.x0 && c.x < h.x1 && c.y > h.y0 && c.y < h.y1 && h.y1 - h.y0 > (b.box.y1 - b.box.y0) / b.lines.length);
     if (holder) { b.place = 'in'; b.holder = holder; continue; }
-    if (!n) { b.place = 'fixed'; continue; }
-    if (timeline && boxSize(n.box).w < 24 && boxSize(n.box).h < 24) { b.place = DATE.test(b.words.join(' ')) || p.dataset.role === 'value' ? 'above' : 'below'; continue; }
-    const o = boxCenter(n.box), dx = c.x - o.x, dy = c.y - o.y;
+    if (!n || !n.shapes.length) { b.place = 'fixed'; continue; }
+    if (timeline && boxSize(nb).w < 24 && boxSize(nb).h < 24) { b.onRail = true; b.place = DATE.test(b.words.join(' ')) || p.dataset.role === 'value' ? 'above' : 'below'; continue; }
+    const o = boxCenter(nb), dx = c.x - o.x, dy = c.y - o.y;
     b.place = Math.abs(dy) * 1.2 >= Math.abs(dx) ? (dy < 0 ? 'above' : 'below') : dx < 0 ? 'left' : 'right';
   }
   for (const t of all) if (!blocks.some((b) => b.primary === t)) t.textContent = '';
   const base = sizes.sort((a, b) => a - b)[Math.floor(sizes.length / 2)];
-  const others = model.nodes.map((n) => ({ n, box: n.box }));
+  const others = model.nodes.map((n) => ({ n, box: shapes.get(n) }));
   // Room each timeline label has: most of the distance to its nearest neighbour.
-  const stops = timeline ? model.nodes.map((n) => boxCenter(n.box).x).sort((a, b) => a - b) : [];
+  const stops = timeline ? model.nodes.map((n) => boxCenter(shapes.get(n)).x).sort((a, b) => a - b) : [];
   const roomAt = (x) => {
     const gaps = stops.map((s) => Math.abs(s - x)).filter((d) => d > 1);
     return gaps.length ? Math.min(...gaps) * 0.9 : Infinity;
@@ -111,7 +115,7 @@ export function createChartText(svg, model, { setAttr }) {
   }
 
   function place(b, s) {
-    const gap = 0.45 * s, n = b.owner, c = n && boxCenter(n.box);
+    const gap = 0.45 * s, nb = b.owner && shapes.get(b.owner), c = nb && boxCenter(nb);
     let lines = b.lines;
     if (b.place === 'in') {
       const room = inner(b.holder);
@@ -122,14 +126,14 @@ export function createChartText(svg, model, { setAttr }) {
     }
     if (b.place === 'fixed') return write(b, lines, s, ...rootPoint(b), b.anchor.side);
     if (b.place === 'above' || b.place === 'below') {
-      const room = timeline ? roomAt(c.x) : Infinity;
+      const room = b.onRail ? roomAt(c.x) : Infinity;
       lines = Number.isFinite(room) ? wrap(b.words, b.weight, room / s) : b.words.length > 1 && width(b.words.join(' '), b.weight) > 9 ? balanced(b.words, 2, (w) => width(w, b.weight)) : [b.words.join(' ')];
-      const edge = timeline ? railY + (b.place === 'above' ? -1 : 1) * Math.max(boxSize(n.box).h / 2, 0) : b.place === 'above' ? n.box.y0 : n.box.y1;
+      const edge = b.onRail ? railY + (b.place === 'above' ? -1 : 1) * boxSize(nb).h / 2 : b.place === 'above' ? nb.y0 : nb.y1;
       const y = b.place === 'above' ? edge - gap - 0.25 * s - (lines.length - 1) * LINE * s : edge + gap + 0.8 * s;
       return write(b, lines, s, c.x, y, 'middle');
     }
     lines = b.words.length > 1 && width(b.words.join(' '), b.weight) > 9 ? balanced(b.words, 2, (w) => width(w, b.weight)) : [b.words.join(' ')];
-    const x = b.place === 'left' ? n.box.x0 - gap : n.box.x1 + gap;
+    const x = b.place === 'left' ? nb.x0 - gap : nb.x1 + gap;
     return write(b, lines, s, x, c.y - ((lines.length - 1) / 2) * LINE * s + 0.35 * s, b.place === 'left' ? 'end' : 'start');
   }
   // A fixed label's own anchor point, in root units.

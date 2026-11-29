@@ -32,21 +32,23 @@ export function hsl(color) {
   return { s, l };
 }
 
-export function palette(accent) {
+// `ink` and `paper` default to near-black on white; a themed card passes its own.
+export function palette(accent, { ink, paper } = {}) {
   const a = rgb(accent) ? accent : '#3d7bf2';
+  const INK_ = rgb(ink) ? ink : INK, PAPER = rgb(paper) ? paper : WHITE;
   return {
     accent: a,
-    ink: INK,
-    quiet: mix(INK, WHITE, 0.42),
-    line: mix(INK, a, 0.3),
-    outline: mix(INK, a, 0.42),
-    axis: mix(INK, WHITE, 0.2),
-    grid: mix(INK, WHITE, 0.74),
-    fills: [0.055, 0.12, 0.2, 0.28].map((t) => mix(WHITE, a, t)),
+    ink: INK_,
+    quiet: mix(INK_, PAPER, 0.42),
+    line: mix(INK_, a, 0.3),
+    outline: mix(INK_, a, 0.42),
+    axis: mix(INK_, PAPER, 0.2),
+    grid: mix(INK_, PAPER, 0.74),
+    fills: [0.055, 0.12, 0.2, 0.28].map((t) => mix(PAPER, a, t)),
     key: a,
-    keyEdge: mix(a, INK, 0.28),
-    beat: mix(WHITE, a, 0.34),
-    band: mix(INK, WHITE, 0.52),
-    stage: mix(mix(WHITE, a, 0.035), INK, 0.055),
+    keyEdge: mix(a, INK_, 0.28),
+    beat: mix(PAPER, a, 0.34),
+    band: mix(INK_, PAPER, 0.52),
+    stage: mix(mix(PAPER, a, 0.035), INK_, 0.055),
   };
 }

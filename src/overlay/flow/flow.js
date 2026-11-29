@@ -26,11 +26,16 @@ const LAST = Symbol('last');
 // Turns a static diagram SVG (already sanitised and in the DOM) into a living one: items ink in
 // step by step, signal flows along the arrows, and a camera frames what is being talked about.
 // The picture waits as a ghost at once; its analysis runs in slices, and `ready` settles when it is
-// done. Calls made before then wait for it and run in the order they were made. `minTextPx` is the
-// smallest block text the resting view allows on screen (0: always rest on the whole picture).
-export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
+// done. Calls made before then wait for it and run in the order they were made.
+// `minTextPx`: below this block text size on screen the camera follows the build closely enough to
+// read it (0: never). `keepAspect`: the final framing keeps the proportions of the first one, for
+// callers that size their box from the viewBox before `ready`.
+export function createFlow(svg, { accent, minTextPx = 12.5, keepAspect = true } = {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const clock = createClock(), tones = palette(accent);
+  // Theme from the page: --flow-accent, --flow-ink and --flow-paper set on any ancestor.
+  const theme = getComputedStyle(svg.parentElement || svg), themed = (k) => theme.getPropertyValue(k).trim();
+  const clock = createClock();
+  const tones = palette(accent || themed('--flow-accent'), { ink: themed('--flow-ink'), paper: themed('--flow-paper') });
   const originals = new Map();
   const setAttr = (el, k, v) => {
     if (!originals.has(el)) originals.set(el, new Map());
@@ -51,6 +56,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
   const first = prime(svg, figure);
   const steps = first.steps;
   frameContent();
+  const firstAspect = keepAspect && vb.width && vb.height ? vb.width / vb.height : 0;
 
   let list = [], model = null, builder = null, camera = null, view = null, signal = null, text = null;
   let built = 0, buildRun = 0, alive = true, isReady = false, settleTimer = 0, resize = null;
@@ -58,12 +64,16 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
   let markReady;
   const ready = new Promise((resolve) => { markReady = resolve; });
 
-  function frameContent() {
+  // Frame the picture on its content, in `aspect` (width / height) when given.
+  function frameContent(aspect = 0) {
     let b;
     try { b = svg.getBBox(); } catch { return; }
     if (!b.width && !b.height) return;
     const pad = Math.max(b.width, b.height) * 0.04;
-    setAttr(svg, 'viewBox', [b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2].map((v) => v.toFixed(2)).join(' '));
+    let w = b.width + pad * 2, h = b.height + pad * 2;
+    if (aspect) { if (w / h > aspect) h = w / aspect; else w = h * aspect; }
+    const x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;
+    setAttr(svg, 'viewBox', [x, y, w, h].map((v) => v.toFixed(2)).join(' '));
   }
 
   function* analyse() {
@@ -89,7 +99,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
     text?.destroy();
     text = null;
     for (const n of svg.querySelectorAll('.flow-added')) if (n !== defs) n.remove();
-    for (const n of svg.querySelectorAll('[class*="flow-"]')) stripFlow(n);
+    for (const n of svg.querySelectorAll('[class*="flow-"]')) if (n !== defs) stripFlow(n);
     for (const n of svg.querySelectorAll('[data-flow-tone]')) delete n.dataset.flowTone;
     for (const [el, attrs] of originals) if (el !== svg) for (const [k, v] of attrs) (v == null ? el.removeAttribute(k) : el.setAttribute(k, v));
     const whole = wholeStep(svg);
@@ -99,16 +109,18 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
   const job = runSliced(analyse());
   job.done.catch(() => (alive ? degrade() : null)).then((result) => {
     if (!alive || !result) return;
-    try { finish(result); } catch { finish(degrade()); }
+    try { finish(result); } catch {
+      try { finish(degrade()); } catch { markReady(); }
+    }
   });
 
-  let blockText = null;
+  let blockText = null, labelBoxes = [];
   function finish({ model: m, order, size }) {
     model = m;
     blockText = size ?? text?.size ?? null;
     const before = svg.viewBox.baseVal;
     const from = { x: before.x, y: before.y, w: before.width, h: before.height };
-    frameContent();
+    frameContent(firstAspect);
     for (const s of order) {
       s.els = [...new Set(s.items.flatMap((i) => [i.el, i.head, ...(i.els || [])]).filter(Boolean))];
       s.box = unionBox([s.box, ...s.els.map((el) => rootBox(svg, el))]);
@@ -121,12 +133,14 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
     svg.append(signalLayer);
     builder = createBuilder({ svg, clock, reduced, u, defs, accent: tones.accent });
     camera = createCamera(svg, clock, reduced);
-    view = createView({ svg, camera, minTextPx, textSize: () => blockText });
+    view = createView({ svg, camera, minTextPx, textSize: () => blockText, boxes: () => labelBoxes });
     signal = createSignal({
       svg, clock, layer: signalLayer, model, u, reduced, beat: builder.beat,
       live: isBuilt, firstNode: () => list.find((s) => s.kind === 'node'),
     });
     list = order;
+    // What no view may cut: every node with its label, and every other label.
+    labelBoxes = list.flatMap((s) => (s.kind === 'node' ? [s.box] : s.els.filter((el) => el.localName === 'text').map((el) => rootBox(svg, el))));
     steps.splice(0, steps.length, ...list.map(({ id, name, kind }) => ({ id, name, kind })));
     // A ghost already on screen glides to the final framing instead of jumping to it.
     const home = camera.home;
@@ -154,7 +168,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
       const target = scale ? Math.max(text.base, CHART_TEXT_PX / scale) : text.base;
       if (round && Math.abs(target - text.size) < target * 0.03) break;
       text.layout(target);
-      frameContent();
+      frameContent(firstAspect);
     }
     if (camera) { camera.rehome(); blockText = text.size; }
   }
@@ -197,8 +211,9 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
     const next = list.slice(built, goal);
     built = goal;
     view.follow(next.at(-1).box);
-    if (next.length === 1) return builder.reveal(next[0]);
-    return Promise.all(next.map((s, i) => builder.reveal(s, { speed: 1.7, delay: i * 110 }))).then(() => {});
+    const done = next.length === 1 ? builder.reveal(next[0])
+      : Promise.all(next.map((s, i) => builder.reveal(s, { speed: 1.7, delay: i * 110 }))).then(() => {});
+    return built === list.length ? done.then(() => view.built()) : done;
   }
 
   async function buildAll({ pace = 1 } = {}) {
@@ -210,6 +225,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
       await clock.wait(leadOf(s, builder) * pace);
     }
     await Promise.all(running);
+    if (built === list.length) view.built();
   }
 
   function focus(target, { zoom } = {}) {
@@ -225,7 +241,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
     for (const t of list) for (const el of t.els) builder.dim(el, !keep.has(el));
     if (s.kind === 'node' && s.body) unhalo = builder.halo(s);
     const group = s.kind === 'group';
-    return view.focus(camera.framing(s.box, { zoom, fill: group ? 0.86 : 0.34, max: group ? 2.2 : 2.4 }));
+    return view.focus(camera.framing(s.box, { zoom, fill: group ? 0.86 : 0.34, max: group ? 2.2 : 2.4 }), s.box);
   }
 
   // The resting view on part of the picture: a region given as shares of the whole
@@ -240,7 +256,7 @@ export function createFlow(svg, { accent, minTextPx = 12.5 } = {}) {
       };
     if (!box) return Promise.resolve();
     clearFocus();
-    return view.frame(box, padding);
+    return view.frame(camera.around(box, padding));
   }
 
   return {

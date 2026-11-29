@@ -18,7 +18,7 @@ svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 stage.style.setProperty('--aspect', (vb[2] / vb[3]).toFixed(4));
 stage.append(svg);
 await document.fonts.ready;
-const flow = createFlow(svg, { accent: '#3d7bf2' });
+const flow = createFlow(svg, { accent: '#3d7bf2', keepAspect: false });
 fit();
 window.flow = flow;
 flow.ready.then(fit);

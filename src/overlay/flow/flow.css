@@ -6,8 +6,12 @@
 
 .flow-svg {
   overflow: visible;
-  --flow-label-font: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  /* One family for all diagram text: the card's, when it sets --flow-font. */
+  --flow-label-font: var(--flow-font, 'Segoe UI', system-ui, 'Helvetica Neue', Arial, sans-serif);
 }
+
+/* Shapes ghosted before the analysis re-tone once it is done: a short ease, not a jump. */
+.flow-svg.flow-settling .flow-pending { transition: fill .6s ease, stroke .6s ease; }
 
 /* Not yet introduced: a faint ghost of the shape (once ghost() has run), never any text. */
 .flow-svg .flow-pending { opacity: var(--flow-ghost) !important; }
@@ -48,7 +52,7 @@
 .flow-svg .flow-axis-head { fill: var(--flow-axis); stroke: var(--flow-axis); }
 .flow-svg .flow-grid { stroke: var(--flow-grid); }
 
-.flow-svg .flow-text { fill: var(--flow-ink); }
+.flow-svg .flow-text { fill: var(--flow-ink); font-family: var(--flow-label-font); }
 .flow-svg .flow-text-on { fill: #ffffff; }
 .flow-svg .flow-text-quiet { fill: var(--flow-quiet); }
 
