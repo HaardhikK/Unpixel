@@ -7,6 +7,10 @@ import { annotation, cross, inkButton, loop, path, roughRect, sketch, stroke, sv
 // highlighted part ("name it") and finding a named part on the picture ("find it"). Only vector
 // drawings with named parts can do this. No timers, no scores kept; Esc leaves.
 const ROUND = 6;
+// With a single drawing to ask about, a shorter round from that one picture.
+const SHORT_ROUND = 4;
+export const roundLength = (pool) => (pool.length >= 2 ? ROUND : Math.min(SHORT_ROUND, pool[0]?.names.length ?? 0));
+const WORDS = { 4: "four", 5: "five", 6: "six" };
 const MIN_NAMES = 4;
 const RECENT = 6;
 const NEXT_AFTER_RIGHT_MS = 1600;
@@ -65,9 +69,9 @@ export function quizPool(meta, notes) {
 }
 
 // Recent drawings first, shuffled so neighbouring questions use different pictures where possible.
-function plan(pool) {
+function plan(pool, round) {
   const pics = shuffle(pool.slice(0, RECENT));
-  return Array.from({ length: ROUND }, (_, i) => ({ pic: pics[i % pics.length], kind: i % 2 ? 'find' : 'name' }));
+  return Array.from({ length: round }, (_, i) => ({ pic: pics[i % pics.length], kind: i % 2 ? 'find' : 'name' }));
 }
 
 const partsNamed = (svg, name) => [...svg.querySelectorAll(PARTS)].filter((n) => !n.closest('[data-layer]') && n.dataset.name.toLowerCase() === name);
@@ -154,6 +158,7 @@ function shake(target, unit = 1) {
 // `pool` from quizPool; `load(id)` fetches a full note; `open(id)` shows a note (leaving the quiz);
 // `leave()` ends the quiz.
 export function quizPage({ pool, load, open, leave }) {
+  const round = roundLength(pool);
   const notes = new Map();
   const noteOf = (id) => {
     if (!notes.has(id)) notes.set(id, Promise.resolve(load(id)).catch(() => null));
@@ -161,14 +166,14 @@ export function quizPage({ pool, load, open, leave }) {
   };
 
   // Progress as six pencil tally marks, inked as they are answered; the fifth strikes the first four.
-  const width = 4 + 5 * TALLY + 8 + TALLY;
+  const width = 4 + Math.min(round, 5) * TALLY + (round > 5 ? 8 + (round - 5) * TALLY : 0);
   const tally = svg({ class: 'quiz-tally', viewBox: `0 0 ${width} 28`, width, height: 28 });
-  const ticks = Array.from({ length: ROUND }, (_, i) => {
+  const ticks = Array.from({ length: round }, (_, i) => {
     const x = 4 + i * TALLY + (i >= 5 ? 8 : 0);
     return path(stroke(x, 3, x + 1, 25, { key: `tally${i}`, bow: 0.7 }), 'sk-pencil sk-light');
   });
   tally.append(...ticks);
-  const intro = annotation('six quick ones', { cls: 'ann-quiz', box: [40, 22], from: [38, 15], to: [6, 9], bend: -0.4 });
+  const intro = annotation(`${WORDS[round] ?? round} quick ones`, { cls: 'ann-quiz', box: [40, 22], from: [38, 15], to: [6, 9], bend: -0.4 });
   const close = el('button', { type: 'button', class: 'quiz-close', onclick: () => leave() }, 'close');
   const top = el('div', { class: 'quiz-top' }, el('div', { class: 'quiz-progress' }, tally, intro), close);
   const live = el('p', { class: 'quiz-live', 'aria-live': 'polite' });
@@ -184,7 +189,7 @@ export function quizPage({ pool, load, open, leave }) {
       const done = i < results.length, now = !finished && i === index && !done;
       t.setAttribute('class', done ? 'sk-pen' : now ? 'sk-pencil' : 'sk-pencil sk-light');
     });
-    if (results.length >= 5 && !strike) {
+    if (round > 5 && results.length >= 5 && !strike) {
       strike = path(stroke(0, 20, 5 * TALLY + 4, 7, { key: 'strike', bow: 1 }), 'sk-pen sk-on');
       tally.append(strike);
     }
@@ -234,7 +239,7 @@ export function quizPage({ pool, load, open, leave }) {
     const prompt = el('h1', { class: 'quiz-ask' });
     const stage = el('div', { class: 'quiz-stage' });
     const answers = el('div', { class: 'quiz-answers' });
-    const next = inkButton(at === ROUND - 1 ? 'see how it went' : 'next', () => advance(), { key: 'next', cls: 'quiz-next' });
+    const next = inkButton(at === round - 1 ? 'see how it went' : 'next', () => advance(), { key: 'next', cls: 'quiz-next' });
     const row = el('div', { class: 'quiz-row' }, next);
     const view = el('div', { class: 'quiz-body' }, prompt, stage, answers, row);
     const ready = swap(view);
@@ -259,7 +264,7 @@ export function quizPage({ pool, load, open, leave }) {
       name = svg && choose(svg, p);
       if (name) { pic = p; break; }
     }
-    if (!name) return at + 1 < ROUND ? ask(at + 1) : end();
+    if (!name) return at + 1 < round ? ask(at + 1) : end();
     if (!asked.has(pic)) asked.set(pic, new Set());
     asked.get(pic).add(name);
     q = { kind: plain.kind, pic, name, svg, stage, answers, next, answered: false, buttons: [], aim: -1, aims: null };
@@ -406,7 +411,7 @@ export function quizPage({ pool, load, open, leave }) {
     clearTimeout(timer);
     if (gone || !q?.answered) return;
     q = null;
-    if (index + 1 < ROUND) ask(index + 1);
+    if (index + 1 < round) ask(index + 1);
     else end();
   }
 
@@ -435,7 +440,7 @@ export function quizPage({ pool, load, open, leave }) {
   }
 
   function start() {
-    questions = plan(pool);
+    questions = plan(pool, round);
     results = [];
     finished = false;
     asked.clear();

@@ -56,7 +56,7 @@ export function createNotebook({ store, onReplay, onOpen = () => {} }) {
     const todo = ids.filter((nid) => !metas.has(nid));
     const work = async () => {
       for (let nid = todo.shift(); nid; nid = todo.shift()) {
-        const note = await store.get(nid).catch(() => null);
+        const note = await store.get(nid, { light: true }).catch(() => null);
         if (note) metas.set(nid, noteMeta(note));
       }
     };
@@ -72,6 +72,14 @@ export function createNotebook({ store, onReplay, onOpen = () => {} }) {
     search: (v) => (text(v, 200) ? store.search(v) : store.list({ limit: 500 })),
     related: (v) => (id(v) ? store.related(v) : []),
     meta,
+    // Deletes a note for good (the page asked the learner first); its quiz entry goes with it.
+    remove: async (v) => {
+      if (!id(v)) return false;
+      metas.delete(v);
+      const done = await store.remove(v);
+      if (done) log('notebook: note deleted', v);
+      return done;
+    },
     'set-note': (v) => (id(v?.id) && typeof v.text === 'string' ? store.setUserNote(v.id, v.text) : false),
     // The small note on a clicked part of a saved picture, from the same call the overlay uses.
     'part-info': (v) => {

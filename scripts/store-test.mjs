@@ -131,6 +131,96 @@ try {
     if (err.code !== 'EPERM') throw err;
     say('skip file symlink case: creating file symlinks needs Developer Mode or admin here (junction case covers links)');
   }
+  // --- removing a note whose picture folder is a junction to outside: the link goes, what it points at stays
+  assert.equal(await store.remove('junction-note-1'), true);
+  assert.ok(!fs.existsSync(path.join(notesDir, 'junction-note-1')) && !fs.existsSync(path.join(notesDir, 'junction-note-1.json')), 'note file and link removed');
+  assert.ok(fs.existsSync(path.join(outside, 'a1.svg')), 'nothing outside the store deleted');
+  say('ok   remove through a junction unlinks it and never deletes outside the store');
+
+  // --- the full store over a stubbed ClickHouse: delete, and reads that never wait on a slow network
+  const requests = [];
+  let delay = 0;
+  let failDeletes = false;
+  globalThis.fetch = (url, { body, signal } = {}) => new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const sql = String(body ?? u.searchParams.get('query') ?? '');
+    requests.push({ sql, params: Object.fromEntries([...u.searchParams].filter(([k]) => k.startsWith('param_'))) });
+    const reply = () => {
+      if (failDeletes && /^DELETE/.test(sql)) return resolve(new Response('Code: 1. DB::Exception: no', { status: 500 }));
+      resolve(new Response(/version\(\)/.test(sql) ? '{"v":"25.8.1"}\n' : ''));
+    };
+    const t = setTimeout(reply, delay);
+    signal?.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
+  });
+  const { createStore } = await import('../src/main/store/index.mjs');
+  const dir2 = path.join(base, 'store2');
+  const seed = createLocal(dir2);
+  const N1 = 'jet-engine-mx0stin4';
+  const N2 = 'rocket-stages-mx0stin5';
+  for (const nid of [N1, N2]) await seed.save({ ...note(), id: nid, question: `about ${nid}`, topic: nid.split('-')[0] }, files);
+  const full = createStore({ dir: dir2, clickhouse: { url: 'http://clickhouse.test:8123', password: 'stub' } });
+
+  // A ClickHouse that takes 5 s per request: the notebook's list, search and a note on disk come at once.
+  delay = 5000;
+  const timed = async (fn) => { const t = performance.now(); const v = await fn(); return [Math.round(performance.now() - t), v]; };
+  const [listMs, listed] = await timed(() => full.list());
+  const [searchMs, found] = await timed(() => full.search('rocket'));
+  const [getMs, opened] = await timed(() => full.get(N1));
+  const [relatedMs] = await timed(() => full.related(N1));
+  assert.equal(listed.length, 2);
+  assert.deepEqual(found.map((n) => n.id), [N2]);
+  assert.equal(opened?.pictures[0].svg, '<svg>a1</svg>', 'the note with its pictures, from disk');
+  assert.ok(listMs < 100 && searchMs < 100 && getMs < 100, `list ${listMs} ms, search ${searchMs} ms, get ${getMs} ms with a 5 s ClickHouse`);
+  assert.ok(relatedMs < 1700, `related falls back to the disk within the 1.5 s cap (${relatedMs} ms)`);
+  const [lightMs, light] = await timed(() => full.get(N1, { light: true }));
+  assert.ok(light.pictures[0].svg && !light.pictures[0].png && !light.pictures[0].layers, 'light read: SVG only');
+  say(`ok   slow ClickHouse (5 s): list ${listMs} ms, search ${searchMs} ms, get ${getMs} ms (light ${lightMs} ms), related ${relatedMs} ms (capped)`);
+
+  // Delete: file, picture folder and index entry go; four parameterised deletes, the id never in the SQL text.
+  delay = 0;
+  await full.flush();
+  requests.length = 0;
+  assert.equal(await full.remove(N1), true);
+  await full.flush();
+  assert.ok(!fs.existsSync(path.join(dir2, 'notes', `${N1}.json`)) && !fs.existsSync(path.join(dir2, 'notes', N1)), 'note file and picture folder removed');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir2, 'index.json'), 'utf8')).map((s) => s.id), [N2], 'index updated');
+  assert.deepEqual((await full.list()).map((s) => s.id), [N2]);
+  assert.equal(await full.get(N1), null, 'gone for get too');
+  const deletes = requests.filter((r) => /^DELETE/.test(r.sql));
+  assert.deepEqual(deletes.map((r) => r.sql), [
+    'DELETE FROM unpixel.sessions WHERE id = {id:String}',
+    'DELETE FROM unpixel.events WHERE session_id = {id:String}',
+    'DELETE FROM unpixel.pictures WHERE session_id = {id:String}',
+    'DELETE FROM unpixel.user_notes WHERE session_id = {id:String}',
+  ], 'one lightweight delete per table');
+  assert.ok(deletes.every((r) => r.params.param_id === N1 && !r.sql.includes(N1)), 'the id travels only as a bound parameter');
+  // A late save of the deleted note (its picture layers coming in) does not bring it back.
+  await full.save({ id: N1, createdAt: '2026-11-29T10:00:00.000Z', question: 'q', script: { beats: [] } });
+  assert.ok(!fs.existsSync(path.join(dir2, 'notes', `${N1}.json`)), 'not re-created by a late save');
+
+  // ClickHouse failing the deletes: logged, the local delete stands.
+  failDeletes = true;
+  assert.equal(await full.remove(N2), true);
+  await full.flush();
+  assert.ok(!fs.existsSync(path.join(dir2, 'notes', `${N2}.json`)), 'deleted locally although ClickHouse failed');
+  failDeletes = false;
+
+  // Hostile ids: no filesystem call, no request. A missing note: a clean no-op.
+  for (const bad of BAD) {
+    calls.length = 0;
+    requests.length = 0;
+    assert.equal(await full.remove(bad), false);
+    await full.flush();
+    assert.deepEqual(calls, [], `no filesystem call for ${JSON.stringify(bad)}`);
+    assert.equal(requests.length, 0, `no request for ${JSON.stringify(bad)}`);
+  }
+  requests.length = 0;
+  const before2 = tree(dir2);
+  assert.equal(await full.remove('never-saved-mx0stin6'), false);
+  await full.flush();
+  assert.deepEqual(tree(dir2), before2, 'nothing changed on disk');
+  assert.equal(requests.length, 0, 'no request for a missing note');
+  say(`ok   remove: file, pictures, index, 4 parameterised ClickHouse deletes; failures leave the local delete; ${BAD.length} hostile ids touch nothing; missing note is a no-op`);
   say('store ok');
 } finally {
   fs.rmSync(base, { recursive: true, force: true });

@@ -366,7 +366,7 @@ const VIDEO = { fileData: { fileUri: 'https://www.youtube.com/watch?v=abcdefghij
   console.log('ok   no video description -> falls back to the screen');
 }
 
-// 2. Through ask(): a slow plan; progress lines are spoken after 2.5 s and give way before the answer.
+// 2. Through ask(): a slow plan; a progress line is spoken after 2.5 s, heard to its end, then the answer.
 {
   scenario({ physical: true, parts: ROCKET_PARTS, plan: ROCKET_PLAN, planMs: 3500 });
   const events = [];
@@ -379,13 +379,17 @@ const VIDEO = { fileData: { fileUri: 'https://www.youtube.com/watch?v=abcdefghij
   const pa = events.filter((e) => e.name === 'progress-audio');
   const script = events.find((e) => e.name === 'script');
   const answerAudio = events.find((e) => e.name === 'audio');
-  assert.ok(texts.length >= 2 && texts.every((e) => e.payload.text.split(' ').length <= 9), `progress texts: ${texts.map((e) => `${e.t} ms "${e.payload.text}"`).join(' | ')}`);
+  assert.ok(texts.length >= 1 && texts.every((e) => e.payload.text.split(' ').length <= 9), `progress texts: ${texts.map((e) => `${e.t} ms "${e.payload.text}"`).join(' | ')}`);
   assert.ok(pa.length && pa[0].t >= 2500, `progress spoken from ${pa[0]?.t} ms`);
+  assert.ok(texts.every((e) => pa.some((a) => a.t >= e.t && a.t - e.t <= 5)), 'each progress text goes out with its first audio');
   assert.ok(pa.every((e) => e.t <= script.t), 'no progress audio after the answer started');
+  assert.ok(!events.some((e) => e.name === 'progress-cut'), 'the progress line is not cut by the answer');
+  const heardBy = pa.reduce((t, e) => Math.max(t, e.t + 100) + (e.payload.pcm.byteLength / 48000) * 1000, 0);
+  assert.ok(script.t >= heardBy + 240, `the answer starts ${Math.round(script.t - heardBy)} ms after the progress line is heard`);
   assert.ok(answerAudio.t >= script.t, 'answer audio after its script');
   assert.ok(record?.script?.beats?.length, 'the answer completed');
   assert.equal(events.filter((e) => e.name === 'state').at(-1).payload.state, 'idle', 'ends idle');
-  console.log(`ok   ask(): progress ${texts.map((e) => `"${e.payload.text}"`).join(', ')}; spoken ${pa[0].t} ms; answer at ${script.t} ms${events.some((e) => e.name === 'progress-cut') ? ' after a cut' : ''}`);
+  console.log(`ok   ask(): progress ${texts.map((e) => `"${e.payload.text}"`).join(', ')}; spoken ${pa[0].t} ms; answer at ${script.t} ms, ${Math.round(script.t - heardBy)} ms after the line`);
 }
 
 // every event about an answer carries its script id, from answer() and from the speech in ask().

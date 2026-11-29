@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('notebook', Object.freeze({
   search: invoke('search'),
   related: invoke('related'),
   meta: invoke('meta'),
+  remove: invoke('remove'),
   setNote: (id, text) => ipcRenderer.invoke('notebook:set-note', { id, text }),
   partInfo: ({ subject, part, context }) => ipcRenderer.invoke('notebook:part-info', { subject, part, context }),
   replay: send('replay'),

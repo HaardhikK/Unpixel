@@ -123,7 +123,7 @@ const mark = (key) => seen.push({ key, t: now });
 globalThis.__createPicture = () => {
   let reveal = null;
   return {
-    root: {},
+    root: { classList: { add() {}, remove() {}, toggle() {} } },
     showLoader() {},
     setSvg: () => new Promise((r) => setTimeout(() => {
       reveal = { reveal: (m) => mark(`reveal:${m ?? 'picture'}`), revealAll() {} };
@@ -135,7 +135,7 @@ globalThis.__createPicture = () => {
 };
 const card = {
   addTitle: (t) => mark(`text:${t}`), addPoint: (t) => mark(`text:${t}`), addTag: (t) => mark(`text:${t}`),
-  addPicture: () => mark('placed:a1'), tighten() {}, finishTyping() {}, stop() {},
+  addPicture: () => mark('placed:a1'), tighten() {}, finishTyping() {}, stop() {}, hasContent: () => true,
 };
 const stage = { plan() {}, card: () => card, addCard: () => card, pictureRoom: () => ({}), finishTyping() {} };
 
@@ -203,11 +203,11 @@ const toOverlay = (name, payload) => setTimeout(() => overlay[name](payload), 4)
 // The main side, as answer.mjs and ask.mjs drive it: a script that is still being written, a slow
 // writer, a picture well after its beats, and later beats after the speech has run dry.
 // Before the answer, a progress line is being spoken (on its own queue in the overlay) when the first beats
-// are ready at T: it is cut with a fade and the answer follows, as ask.mjs does it through holdFor.
+// are ready at T: it is heard to its end and the answer follows after a breath, as ask.mjs does it through holdFor.
 const T = 3000;
 const voiceOver = createAudio();
 const progressLog = [];
-overlay.progress = () => {};
+overlay.progress = () => { progressLog.shownAt ??= now; };
 overlay['progress-audio'] = ({ pcm, sampleRate }) => { progressLog.push({ t: now }); globalThis.__progressAudio = true; voiceOver.enqueue(pcm, sampleRate); globalThis.__progressAudio = false; };
 overlay['progress-cut'] = ({ fadeMs }) => { progressLog.cut = now; setTimeout(() => voiceOver.stop(), fadeMs); };
 const progress = createProgress({ emit: toOverlay, speak: progressSpeak });
@@ -253,13 +253,16 @@ for (const r of rows) {
 }
 assert.ok(seen.some((s) => s.key === 'end'), 'the answer ends');
 
-// The progress line: spoken after the quiet start, cut with a fade when the answer was ready, never heard
-// together with the answer.
+// The progress line: spoken after the quiet start, its text shown with its first audio; the answer was ready at T,
+// in the middle of the line, and the line is heard to its end: no cut, and the answer's first audio is heard at
+// least 250 ms after the line's last.
+const lineEnd = progressSources.reduce((t, s) => Math.max(t, s.wall + s.buffer.duration * 1000), 0);
 assert.ok(progressLog.length && progressLog[0].t >= 2500, 'a progress line was spoken, not before 2.5 s');
-assert.ok(progressLog.cut >= T && progressLog.cut <= T + 10, `the progress line is cut when the answer is ready (${progressLog.cut} ms)`);
-assert.ok(progressLog.answerAt - T >= 150 && progressLog.answerAt - T <= 170, `the answer starts after the 150 ms fade (${progressLog.answerAt - T} ms after it was ready)`);
-assert.ok(progressLog.every((p) => p.t <= progressLog.cut), 'no progress audio after the cut');
-assert.ok(sources[0].wall >= progressLog.cut + 150, `the answer is first heard at ${Math.round(sources[0].wall)} ms, after the fade ends at ${progressLog.cut + 150} ms`);
+assert.equal(progressLog.shownAt, progressLog[0].t, `the line's text is shown with its first audio (${progressLog.shownAt} ms, audio ${progressLog[0].t} ms)`);
+assert.equal(progressLog.cut, undefined, 'the progress line is not cut');
+assert.ok(lineEnd > T + 500, `the line was still playing when the answer was ready (ends ${Math.round(lineEnd)} ms)`);
+assert.ok(progressLog.answerAt - lineEnd >= 250 - 4 - LATENCY * 1000 - 5 && progressLog.answerAt - lineEnd <= 300, `the script is sent ${Math.round(progressLog.answerAt - lineEnd)} ms after the line is heard to its end (250 ms after main expects it; the overlay hears it 4 ms + output latency later)`);
+assert.ok(sources[0].wall - lineEnd >= 250 && sources[0].wall - lineEnd <= 250 + FIRST_AUDIO_MS + 150, `the answer (script sent 250 ms after the line, then its own time to first audio) is first heard ${Math.round(sources[0].wall - lineEnd)} ms after the line ends (${Math.round(sources[0].wall)} ms vs ${Math.round(lineEnd)} ms)`);
 assert.ok(progressSources.length > 0, 'the progress line played on its own queue');
-console.log(`progress ok: line from ${progressLog[0].t} ms, cut at ${progressLog.cut} ms, answer heard from ${Math.round(sources[0].wall)} ms`);
+console.log(`progress ok: speech asked at 2500 ms, first audio and text at ${progressLog[0].t} ms (time to first audio ${progressLog[0].t - 2500 - 4} ms), line heard to ${Math.round(lineEnd)} ms, answer ready at ${T} ms, script at ${Math.round(progressLog.answerAt)} ms, heard from ${Math.round(sources[0].wall)} ms (+${Math.round(sources[0].wall - lineEnd)} ms)`);
 console.log('timing ok: every visual within 150 ms of its sentence');

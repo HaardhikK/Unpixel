@@ -1,6 +1,6 @@
 import { el } from './dom.js';
 import { host } from './format.js';
-import { annotation, arrow, inkButton, path, roughRect, sketch, svg } from './sketch.js';
+import { annotation, arrow, inkButton, path, roughRect, sketch, stroke, svg } from './sketch.js';
 import { createPicture } from '../overlay/elements/picture.js';
 import { narrationText } from './narration.js';
 
@@ -146,13 +146,72 @@ function footer(note, related, open, show) {
     links.length ? el('div', { class: 'links' }, el('span', { class: 'from-label' }, 'see also'), links) : null);
 }
 
-export function notePage(note, { related, open, replay, show, save }) {
+// Three pencil tally strokes drawing on in a loop beside the title while the note is still coming. It only shows
+// if the wait passes ~150 ms (CSS), and goes with the page that is replaced once the note is in.
+function loadingMark() {
+  const mark = svg({ class: 'loading-mark', viewBox: '0 0 26 18', width: 26, height: 18 });
+  mark.append(...[0, 1, 2].map((i) => path(stroke(4 + i * 8, 3, 5 + i * 8, 15, { key: `wait${i}`, bow: 0.6 }), 'sk-pencil')));
+  return mark;
+}
+
+// One quiet "delete" pill that turns, in place, into a handwritten "delete this note?  yes · no". `no`, Esc or moving
+// focus away cancels; `yes` (red-orange pen) calls `onYes`. No dialog, no undo.
+function deleteControl(onYes) {
+  const button = inkButton('delete', () => ask(), { key: 'delete', cls: 'del' });
+  const yes = el('button', { type: 'button', class: 'del-yes', onclick: () => confirm() }, 'yes');
+  const no = el('button', { type: 'button', class: 'del-no', onclick: () => cancel(true) }, 'no');
+  const box = el('span', { class: 'del-confirm', role: 'group', 'aria-label': 'Delete this note?', hidden: true },
+    el('span', { class: 'del-q' }, 'delete this note?'), yes, el('span', { class: 'del-dot', 'aria-hidden': 'true' }, '·'), no);
+  const wrap = el('span', { class: 'del-wrap' }, button, box);
+  function ask() {
+    wrap.classList.add('asking');
+    box.hidden = false;
+    no.focus({ preventScroll: true });
+  }
+  function cancel(refocus) {
+    if (box.hidden) return;
+    box.hidden = true;
+    wrap.classList.remove('asking');
+    if (refocus) button.focus({ preventScroll: true });
+  }
+  function confirm() {
+    yes.disabled = no.disabled = true;
+    wrap.classList.add('going');
+    onYes();
+  }
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    cancel(true);
+  });
+  wrap.addEventListener('focusout', (e) => {
+    if (!wrap.contains(e.relatedTarget) && !yes.disabled) cancel(false);
+  });
+  return wrap;
+}
+
+// `pending`: only the list entry is known yet (title and answer text), drawn in the first frame; the full note
+// replaces it a moment later. `remove(id)` deletes the note once the learner said yes.
+export function notePage(note, { open, replay, show, save, remove, pending = false }) {
+  const actions = el('div', { class: 'actions' },
+    inkButton('replay', () => replay(note.id), { key: 'replay' }),
+    remove ? deleteControl(() => remove(note.id)) : null);
+  const header = el('header', {}, el('h1', {}, note.question || note.topic, pending ? loadingMark() : null), actions);
+  if (pending) {
+    const words = String(note.answer ?? '').trim();
+    return {
+      node: el('article', { class: 'note pending', 'aria-busy': 'true' }, header,
+        words ? el('div', { class: 'told' }, el('p', {}, words)) : null),
+    };
+  }
   const own = ownNotes(note, save);
   const mounts = [];
   const life = { left: false, hinted: false, stops: [] };
   const figures = pictures(note, mounts, life);
   // Pictures follow the sentence that introduced them; the told text is built first so the rest lead.
   const told = narrationText(note, figures);
+  const foot = el('div', { class: 'foot-slot' });
   return {
     mounted: () => mounts.forEach((mount) => mount()),
     leave: () => {
@@ -160,14 +219,24 @@ export function notePage(note, { related, open, replay, show, save }) {
       life.left = true;
       life.stops.forEach((stop) => stop());
     },
+    // Related notes come on their own (they may ask ClickHouse); the foot is filled in when they do.
+    setRelated: (related) => {
+      if (!life.left) foot.replaceChildren(...[footer(note, related, open, show)].filter(Boolean));
+    },
     node: el('article', { class: 'note' },
-      el('header', {},
-        el('h1', {}, note.question || note.topic),
-        inkButton('replay', () => replay(note.id), { key: 'replay' })),
+      header,
       [...figures.values()],
       told,
       own.area,
-      footer(note, related, open, show)),
+      foot),
+  };
+}
+
+// The quiz needs pictures with named parts; until there are some, its pill says so here.
+export function quizHintPage() {
+  return {
+    node: el('article', { class: 'note empty quiz-hint' },
+      el('p', { class: 'hint-line' }, 'ask about a couple of things with parts first – an engine, a rocket, a heart')),
   };
 }
 

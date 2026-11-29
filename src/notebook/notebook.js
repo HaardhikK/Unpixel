@@ -1,6 +1,6 @@
 import { el } from './dom.js';
 import { dayKey, dayName } from './format.js';
-import { emptyPage, notePage } from './page.js';
+import { emptyPage, notePage, quizHintPage } from './page.js';
 import { topicPicker } from './topics.js';
 import { quizPage, quizPool } from './quiz.js';
 import { watchFace } from './face.js';
@@ -18,8 +18,13 @@ const searchBox = document.getElementById('search');
 const sort = document.getElementById('sort');
 const sortButtons = [...sort.querySelectorAll('[data-order]')];
 const thumb = sort.querySelector('.thumb');
+// Always there; pencil-light (and a hint instead of a round) until there are drawings with named parts to ask about.
 const quizButton = inkButton('quiz', () => startQuiz(), { key: 'quiz' });
-quizButton.hidden = true;
+const setQuizReady = () => {
+  const ready = state.pool.length > 0;
+  quizButton.classList.toggle('quiet', !ready);
+  quizButton.title = ready ? '' : 'needs a couple of drawings with named parts';
+};
 document.getElementById('quiz-slot').replaceWith(quizButton);
 
 // How the list is ordered (by date, newest first, or by topic); remembered between visits.
@@ -35,6 +40,7 @@ const state = {
   order: remembered() === 'topic' ? 'topic' : 'date',
   quiz: false, notes: [], pool: [], query: '', selected: null, topic: null, seq: 0,
 };
+setQuizReady();
 
 function entry(note) {
   const current = note.id === state.selected && !state.quiz;
@@ -44,6 +50,7 @@ function entry(note) {
   return el('li', {}, el('button', {
     type: 'button',
     class: 'entry',
+    'data-id': note.id,
     'aria-current': current ? 'true' : null,
     onclick: () => show(note.id),
   }, label));
@@ -165,6 +172,9 @@ function saveNote(id, text) {
   if (listed) listed.userNote = text;
 }
 
+// Opening a note never waits on the network: the list entry's own title and text are drawn in the same frame as
+// the click, the full note (from the disk, through main) replaces them a moment later, and related notes fill in
+// the foot whenever they come.
 async function show(id) {
   const mine = ++state.seq;
   state.selected = id;
@@ -173,19 +183,59 @@ async function show(id) {
   // The page being left saves its words before anything is fetched.
   leavePage();
   leavePage = () => {};
-  const [note, related] = await Promise.all([api.get(id), api.related ? api.related(id).catch(() => []) : []]);
+  const actions = { open: api.open, replay: api.replay, show, save: saveNote, remove: api.remove ? removeNote : null };
+  const listed = state.notes.find((n) => n.id === id);
+  if (listed) setPage(() => notePage(listed, { ...actions, pending: true }));
+  const related = api.related ? api.related(id).catch(() => []) : Promise.resolve([]);
+  const note = await api.get(id).catch(() => null);
   if (mine !== state.seq) return;
   shown = note;
   if (!note) return setPage(() => emptyPage(false));
-  setPage(() => notePage(note, { related, open: api.open, replay: api.replay, show, save: saveNote }));
+  let built = null;
+  setPage(() => (built = notePage(note, actions)));
+  related.then((list) => { if (mine === state.seq) built.setRelated(list); });
+}
+
+const FADE_OUT_MS = 180;
+const entryOf = (id) => [...entries.querySelectorAll('.entry')].find((b) => b.dataset.id === id);
+
+// After "yes": the note goes for good. Its line fades out of the list, the next note down opens (or the one above,
+// or the empty page), and the keyboard focus moves to that note's line. Its pictures leave the quiz.
+async function removeNote(id) {
+  const ok = await api.remove(id).catch(() => false);
+  if (!ok && state.notes.some((n) => n.id === id)) {
+    // Not deleted (main refused or failed): the note stays as it was.
+    if (state.selected === id) show(id);
+    return;
+  }
+  const order = [...entries.querySelectorAll('.entry')].map((b) => b.dataset.id);
+  const at = order.indexOf(id);
+  const next = order[at + 1] ?? order[at - 1] ?? null;
+  const line = entryOf(id)?.closest('li');
+  if (line && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    line.classList.add('leaving');
+    await new Promise((resolve) => setTimeout(resolve, FADE_OUT_MS));
+  }
+  state.notes = state.notes.filter((n) => n.id !== id);
+  state.pool = state.pool.filter((p) => p.id !== id);
+  setQuizReady();
+  if (state.selected === id) state.selected = null;
+  if (next && state.notes.some((n) => n.id === next)) {
+    show(next);
+    entryOf(next)?.focus({ preventScroll: true });
+  } else {
+    renderIndex();
+    setPage(() => emptyPage(Boolean(state.query)));
+    searchBox.focus({ preventScroll: true });
+  }
 }
 
 // The quiz takes the page; leaving it returns to the note that was open.
 function startQuiz() {
-  if (state.pool.length < 2) return;
   ++state.seq;
   state.quiz = true;
   renderIndex();
+  if (!state.pool.length) return setPage(() => quizHintPage());
   setPage(() => quizPage({ pool: state.pool, load: (id) => api.get(id), open: (id) => show(id), leave: endQuiz }));
 }
 function endQuiz() {
@@ -200,7 +250,7 @@ function endQuiz() {
 async function loadMeta() {
   const list = await (api.meta ? api.meta().catch(() => []) : []);
   state.pool = quizPool(list, state.notes.length && !state.query ? state.notes : await api.list());
-  quizButton.hidden = state.pool.length < 2;
+  setQuizReady();
 }
 
 async function load({ keepPage = false } = {}) {

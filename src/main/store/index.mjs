@@ -18,6 +18,15 @@ const REEMBED_MS = 20_000;
 // Cosine distance beyond which a note is another subject. Measured on sample notes: a question to its own
 // note 0.15-0.23, to other notes 0.32 and up; note to note 0.29-0.30 for neighbouring subjects, 0.31 and up otherwise.
 const SAME_SUBJECT = 0.3;
+// A notebook read never waits longer than this for ClickHouse (schema check included); then the notes on disk answer.
+const READ_CAP_MS = 1500;
+const TABLES_BY_SESSION = [['sessions', 'id'], ['events', 'session_id'], ['pictures', 'session_id'], ['user_notes', 'session_id']];
+// Resolves with `promise`'s value, or rejects once `ms` have passed.
+const capped = (promise, ms, what) => {
+  let timer;
+  const late = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`${what} took over ${ms} ms`)), ms)));
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+};
 
 const toIso = (ts) => (typeof ts === 'string' ? `${ts.replace(' ', 'T')}Z` : new Date().toISOString());
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
@@ -40,6 +49,8 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
   const embedder = createEmbedder({ key: geminiKey });
   const pending = new Set();
   const reembeds = new Map();
+  // Notes deleted in this run: a late save (picture layers coming in) must not bring one back.
+  const removed = new Set();
   let ready = null;
   let downUntil = 0;
 
@@ -58,13 +69,16 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
     return ready;
   }
 
+  // ClickHouse first, for at most READ_CAP_MS in all; a slow answer falls back to the disk without marking it down.
   async function read(name, viaClickHouse, viaLocal) {
-    if (await remote()) {
+    const until = Date.now() + READ_CAP_MS;
+    const up = await capped(remote(), READ_CAP_MS, 'clickhouse check').catch(() => false);
+    if (up) {
       try {
-        return { ...(await viaClickHouse()), from: 'clickhouse' };
+        return { ...(await capped(viaClickHouse(), Math.max(1, until - Date.now()), `clickhouse ${name}`)), from: 'clickhouse' };
       } catch (err) {
         log(`clickhouse ${name} failed, reading local notes:`, err.message);
-        markDown();
+        if (!/took over/.test(err.message)) markDown();
       }
     }
     return { ...(await viaLocal()), from: 'local' };
@@ -127,6 +141,7 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
 
   async function save(record, traceRows = []) {
     const { note, files } = toNote(record, traceRows);
+    if (removed.has(note.id)) return summary(note);
     const added = await local.save(note, files);
     background('clickhouse save', () => pushToClickHouse(note, files, added));
     if (qx.configured) background('qontext note', () => qx.writeNote(note));
@@ -180,10 +195,8 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
 
   async function list({ limit = 200 } = {}) {
     const n = Math.max(1, Math.min(1000, Number(limit) || 200));
-    const { notes } = await read('list',
-      async () => ({ notes: (await ch.query(`SELECT ${COLUMNS} FROM ${DB}.sessions FINAL ORDER BY ts DESC LIMIT {n:UInt32}`, { params: { n } })).map(fromRow) }),
-      async () => ({ notes: (await local.list()).slice(0, n) }));
-    return notes;
+    // From the index on disk: the list appears at once whatever the network does (every note made here is on disk).
+    return (await local.list()).slice(0, n);
   }
 
   // Keyword search, ranked by how many of the query's words a note contains (words in the question count double).
@@ -191,10 +204,22 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
     return (await searchFrom(text, options)).notes;
   }
 
-  // The same, with where the notes came from ('clickhouse' or 'local').
-  async function searchFrom(text, { limit = 30 } = {}) {
+  // The same, with where the notes came from ('clickhouse' or 'local'). The notebook's search reads the disk only, so
+  // typing never waits on the network; recall (`remoteOk`) asks ClickHouse first, capped like every read.
+  async function searchFrom(text, { limit = 30, remoteOk = false } = {}) {
     const words = tokens(text);
     if (!words.length) return { notes: await list(), from: 'list' };
+    const viaLocal = async () => {
+      const score = (s) => {
+        const q = new Set(tokens(`${s.question} ${s.userNote ?? ''}`, 1000));
+        const rest = new Set(tokens(`${s.topic} ${s.answer}`, 2000));
+        return words.reduce((n, w) => n + (q.has(w) ? 2 : 0) + (rest.has(w) ? 1 : 0), 0);
+      };
+      const ranked = (await local.list()).map((s) => [score(s), s]).filter(([n]) => n > 0);
+      ranked.sort((a, b) => b[0] - a[0] || b[1].createdAt.localeCompare(a[1].createdAt));
+      return { notes: ranked.slice(0, limit).map(([, s]) => s) };
+    };
+    if (!remoteOk) return { ...(await viaLocal()), from: 'local' };
     return read('search',
       async () => ({
         notes: (await ch.query(`
@@ -206,16 +231,7 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
              OR hasAnyTokens(lower(topic), {w:Array(String)}) OR hasAnyTokens(lower(user_note), {w:Array(String)})
           ORDER BY score DESC, ts DESC LIMIT {n:UInt32}`, { params: { w: words, n: limit } })).map(fromRow),
       }),
-      async () => {
-        const score = (s) => {
-          const q = new Set(tokens(`${s.question} ${s.userNote ?? ''}`, 1000));
-          const rest = new Set(tokens(`${s.topic} ${s.answer}`, 2000));
-          return words.reduce((n, w) => n + (q.has(w) ? 2 : 0) + (rest.has(w) ? 1 : 0), 0);
-        };
-        const ranked = (await local.list()).map((s) => [score(s), s]).filter(([n]) => n > 0);
-        ranked.sort((a, b) => b[0] - a[0] || b[1].createdAt.localeCompare(a[1].createdAt));
-        return { notes: ranked.slice(0, limit).map(([, s]) => s) };
-      });
+      viaLocal);
   }
 
   // Nearest notes to a vector by cosine distance, closer than `cutoff`.
@@ -228,10 +244,21 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
       .map((r) => ({ ...fromRow(r), distance: r.distance }));
 
   // The note on this machine is complete (photos live only here); ClickHouse fills in notes made elsewhere.
-  async function get(id) {
+  // `light`: drawings' SVGs only (no PNGs, no layers), for the quiz's part lists. ClickHouse is asked only for a note
+  // that is not on disk, for at most READ_CAP_MS.
+  async function get(id, { light = false } = {}) {
     if (!isNoteId(id)) return null;
-    const mine = await local.get(id);
-    if (mine) return mine;
+    const mine = await local.get(id, { light });
+    if (mine || removed.has(id)) return mine;
+    try {
+      return await capped(getRemote(id), READ_CAP_MS, 'clickhouse get');
+    } catch (err) {
+      log('clickhouse get failed:', err.message);
+      return null;
+    }
+  }
+
+  async function getRemote(id) {
     if (!(await remote())) return null;
     try {
       const [row] = await ch.query(`SELECT ${COLUMNS}, user_note, script_json, sources, model, total_ms FROM ${DB}.sessions FINAL ${WITH_USER_NOTES} WHERE id = {id:String} LIMIT 1`, { params: { id } });
@@ -362,7 +389,7 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
       }
     }
     const t = Date.now();
-    const { notes, from } = await searchFrom(question, { limit: 3 });
+    const { notes, from } = await searchFrom(question, { limit: 3, remoteOk: true });
     const hits = notes.slice(0, 3);
     trace('recall', from === 'clickhouse' ? 'clickhouse' : 'local', 'keywords', Date.now() - t, 'ok', JSON.stringify({ how: 'keywords', hits: hits.length }));
     return { notes: hits, how: 'keywords' };
@@ -405,11 +432,31 @@ export function createStore({ dir, clickhouse = {}, qontext = {}, geminiKey = ''
     return out;
   }
 
+  // Deletes a note: on disk at once (file, pictures, index entry); its ClickHouse rows by lightweight deletes in the
+  // background, one parameterised statement per table (a failure is logged and the local delete stands). Qontext
+  // has no per-note delete here, so nothing is sent there. Resolves true if the note was on disk.
+  async function remove(id) {
+    if (!isNoteId(id)) return false;
+    const had = await local.remove(id);
+    if (!had) return false;
+    removed.add(id);
+    clearTimeout(reembeds.get(id)?.timer);
+    reembeds.delete(id);
+    background('clickhouse delete', async () => {
+      if (!(await remote())) return;
+      const results = await Promise.allSettled(TABLES_BY_SESSION.map(([table, column]) =>
+        ch.query(`DELETE FROM ${DB}.${table} WHERE ${column} = {id:String}`, { params: { id } })));
+      results.forEach((r, i) => r.status === 'rejected' && log(`clickhouse delete from ${TABLES_BY_SESSION[i][0]} failed:`, r.reason?.message));
+      log(`clickhouse deleted ${id} from ${results.filter((r) => r.status === 'fulfilled').length}/${results.length} tables`);
+    });
+    return true;
+  }
+
   // Waits for background writes, e.g. before quitting.
   const flush = () => {
     for (const id of [...reembeds.keys()]) runReembed(id);
     return Promise.allSettled([...pending]);
   };
 
-  return { save, appendEvents, setUserNote, list, get, search, related, weekly, stats, recall, flush, warm: remote };
+  return { save, appendEvents, setUserNote, remove, list, get, search, related, weekly, stats, recall, flush, warm: remote };
 }

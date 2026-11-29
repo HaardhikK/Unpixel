@@ -51,8 +51,8 @@ export const SPEECH_STALL_MS = 8000; // a session that goes quiet this long afte
 export const STT_FLUSH_MS = 2000; // the final transcript after the last audio
 export const SPEECH_DONE_MS = 2000; // idle follows the overlay's speech-done, or this long after playback should end
 export const PROGRESS_QUIET_MS = 2500; // no progress line is spoken in the first moments after the question
-export const PROGRESS_FINISH_MS = 1200; // a progress line with less than this left is heard to its end
-export const PROGRESS_FADE_MS = 150; // otherwise it fades out over this
+export const PROGRESS_BREATH_MS = 250; // a progress line that has started is heard to its end; the answer starts this long after
+export const PROGRESS_FADE_MS = 150; // fade of a progress line cut by an interrupt, a new question or Clear (or a stalled line)
 export const PROGRESS_GAP_MS = 250; // pause between two progress lines
 
 // Work beside or after the answer.

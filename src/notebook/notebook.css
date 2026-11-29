@@ -302,6 +302,40 @@ button {
 .ann-empty { left: 50%; top: 30px; translate: -46% 0; }
 .ann-empty .ann-arrow { left: -46px; top: -30px; }
 
+/* The quiz's pill before there is anything to ask: same pill, pencil-light. Its hint is one handwritten line. */
+.ink.quiet { color: var(--ink-quiet); }
+.ink.quiet .sk-pencil { opacity: 0.45; }
+.ink.quiet .sk-light { opacity: 0.28; }
+.quiz-hint .hint-line { margin: 0 auto; max-width: 36ch; color: var(--blue-pen); font: var(--t-l)/1.4 var(--hand); text-wrap: balance; animation: hint-in 0.3s ease both; }
+@keyframes hint-in { from { opacity: 0; translate: 0 4px; } }
+
+/* The open note's actions: replay, and delete that turns into its own handwritten question in place. */
+.note header .actions { display: flex; align-items: center; gap: var(--s-2); flex: none; margin-top: 2px; }
+.note header .actions .ink { margin-top: 0; }
+.del-wrap { position: relative; display: inline-flex; align-items: center; min-height: 31px; }
+/* The question takes the place of both pills (replay is not needed while it is asked), so the title never reflows. */
+.del-wrap.asking > .ink, .actions:has(.del-wrap.asking) > .ink { visibility: hidden; }
+.del-wrap .del-confirm { position: absolute; right: 0; top: 50%; translate: 0 -50%; }
+.del-confirm { display: inline-flex; align-items: baseline; gap: 6px; padding: 2px var(--s-1) 4px; color: var(--ink-text); font: var(--t-m)/1.3 var(--hand); white-space: nowrap; animation: hint-in 0.14s ease both; }
+.del-confirm button { padding: 0 3px; border-radius: 4px; color: var(--pen); text-underline-offset: 3px; }
+.del-confirm button:hover, .del-confirm button:focus-visible { text-decoration: underline; text-decoration-thickness: 1.5px; }
+.del-confirm .del-yes { color: var(--wrong); font-weight: 700; }
+.del-dot { color: var(--ink-quiet); }
+.del-wrap.going { opacity: 0.5; pointer-events: none; }
+.entries li.leaving { opacity: 0; transform: translateX(-6px); transition: opacity 0.18s ease, transform 0.18s ease; }
+
+/* While a note is still on its way (only if that takes over ~150 ms): three pencil strokes drawing on, again. */
+.loading-mark { display: inline-block; margin-left: var(--s-2); vertical-align: middle; overflow: visible; opacity: 0; animation: wait-show 0s linear 150ms forwards; }
+.loading-mark path { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: wait-draw 1.2s ease-in-out 150ms infinite; }
+.loading-mark path:nth-child(2) { animation-delay: 310ms; }
+.loading-mark path:nth-child(3) { animation-delay: 470ms; }
+@keyframes wait-show { to { opacity: 1; } }
+@keyframes wait-draw { 0% { stroke-dashoffset: 1; } 40%, 75% { stroke-dashoffset: 0; opacity: 0.85; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-mark path { animation: none; stroke-dashoffset: 0; }
+  .del-confirm, .quiz-hint .hint-line { animation: none; }
+}
+
 /* ---- hover names ------------------------------------------------------------------------- */
 
 .name-tag {

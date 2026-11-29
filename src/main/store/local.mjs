@@ -1,4 +1,4 @@
-import { mkdir, open, readdir, realpath, rename, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { log } from '../log.mjs';
 import { isAssetId, isNoteId, LAYERS, rowKey, summary } from './note.mjs';
@@ -224,12 +224,18 @@ export function createLocal(dir) {
 
   const dataUrl = (png) => (png ? `data:image/png;base64,${png.toString('base64')}` : null);
 
-  async function get(id) {
+  // `light`: SVGs only, no PNGs and no layers (the quiz's part lists).
+  async function get(id, { light = false } = {}) {
     const note = await readNote(id);
     if (!note) return null;
     note.pictures = (Array.isArray(note.pictures) ? note.pictures : []).filter((p) => isAssetId(p?.asset) || refuse('asset id', p?.asset));
     for (const p of note.pictures) {
       p.svg = await readAsset(assetFile(id, p.asset, undefined, 'svg'), 'utf8');
+      if (light) {
+        p.png = null;
+        delete p.layers;
+        continue;
+      }
       p.png = p.hasPng ?? p.photo ? dataUrl(await readAsset(assetFile(id, p.asset, undefined, 'png'))) : null;
       for (const [layer, l] of Object.entries(p.layers ?? {})) {
         l.svg = await readAsset(assetFile(id, p.asset, layer, 'svg'), 'utf8');
@@ -240,11 +246,51 @@ export function createLocal(dir) {
     return note;
   }
 
+  // Removes one path inside the store without ever following a link: a link or junction is unlinked itself, a real
+  // folder is removed (with its files) only if it really is inside the store. Missing is fine.
+  async function removeInside(segments) {
+    const target = resolveInside(dir, ...segments);
+    let s;
+    try {
+      s = await lstat(target);
+    } catch (err) {
+      if (err.code === 'ENOENT') return false;
+      throw err;
+    }
+    await realInside(path.dirname(target), { orEqual: true });
+    if (s.isSymbolicLink()) {
+      await rm(target, { force: true });
+      return true;
+    }
+    await realInside(target);
+    await rm(target, { recursive: s.isDirectory(), force: true });
+    return true;
+  }
+
+  // Deletes a note: its file, its picture folder and its index entry (the index is written atomically).
+  // Resolves true if anything of the note was there; a missing note is a no-op.
+  function remove(id) {
+    return serial(async () => {
+      const file = noteFile(id);
+      const folder = file && named('note folder', id, ['notes', id]);
+      if (!folder) return false;
+      const hadFile = await removeInside(file);
+      const hadFolder = await removeInside(folder);
+      const list = await load();
+      const kept = list.filter((s) => s.id !== id);
+      if (kept.length !== list.length) {
+        index = kept;
+        await writeAtomic(['index.json'], JSON.stringify(kept));
+      }
+      return hadFile || hadFolder || kept.length !== list.length;
+    });
+  }
+
   // Full notes, pictures excluded: for search and statistics without ClickHouse.
   async function all() {
     const ids = (await load()).map((s) => s.id);
     return (await Promise.all(ids.map(readNote))).filter(Boolean);
   }
 
-  return { save, appendEvents, setUserNote, get, all, list: async () => [...(await load())] };
+  return { save, appendEvents, setUserNote, remove, get, all, list: async () => [...(await load())] };
 }

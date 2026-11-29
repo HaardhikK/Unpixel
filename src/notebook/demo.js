@@ -171,6 +171,11 @@ window.notebook = Object.freeze({
     return later(Boolean(note));
   },
   partInfo: ({ part }) => new Promise((resolve) => setTimeout(() => resolve(`The ${part.toLowerCase()} is one stage of the engine's path for air: it hands the flow on to the next part.`), 500)),
+  remove: (id) => {
+    const at = NOTES.findIndex((n) => n.id === id);
+    if (at >= 0) NOTES.splice(at, 1);
+    return later(at >= 0);
+  },
   replay: (id) => console.log('replay', id),
   open: (url) => console.log('open', url),
   onChange: () => () => {},

@@ -90,6 +90,11 @@ export async function ask({ text, frame = null, title = '', sourcePart = null, m
   };
   const voice = createVoice({ emit: timed, signal: sig, trace, speechDone });
   const progress = createProgress({ emit, signal: sig, trace });
+  // The planner's first beats (answer.mjs traces the moment) mean the answer is close: no new progress line starts.
+  const answerTrace = (step, partner, model, ms, status, detail) => {
+    if (step === 'first beats' && status === 'ok') progress.beatsReady();
+    trace(step, partner, model, ms, status, detail);
+  };
 
   const out = holdFor(progress, (name, payload) => {
     if (sig.aborted) return;
@@ -109,7 +114,7 @@ export async function ask({ text, frame = null, title = '', sourcePart = null, m
     const started = Date.now();
     let record = null;
     try {
-      const result = await answer({ text, frame, title, sourcePart, memory, previous }, out, { signal: sig, trace, progress: progress.say, late: { emit, signal } });
+      const result = await answer({ text, frame, title, sourcePart, memory, previous }, out, { signal: sig, trace: answerTrace, progress: progress.say, late: { emit, signal } });
       record = { id: result.script.id, question: text, title, createdAt: new Date(started).toISOString(), ...result, beatTimes };
     } catch (err) {
       if (sig.aborted) throw err;
