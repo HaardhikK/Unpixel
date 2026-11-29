@@ -34,9 +34,9 @@ export const SPEECH_BY_MS = 14_000;
 export const PARTS_WAIT_MS = 3500; // speech also waits this long for the main drawing's part names
 
 // Pictures.
-export const PICTURE_MS = 35_000; // one answer picture
-export const PHOTO_MS = 50_000; // a photo card (shown later in the answer)
-export const LABELS_MS = 50_000; // the labelled copy of a drawing, after its PNG
+export const PICTURE_MS = 75_000; // one answer picture; the picture service can take a minute under load
+export const PHOTO_MS = 80_000; // a photo card (shown later in the answer)
+export const LABELS_MS = 80_000; // the labelled copy of a drawing, after its PNG
 export const PREFER_SEARCH_MS = 3500; // a real web picture is preferred over a generated one if it passes by then
 export const IMAGE_SEARCH_MS = 5000; // the image search for a reference
 export const DOWNLOAD_MS = 5000; // one web picture
